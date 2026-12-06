@@ -63,6 +63,7 @@ select{width:100%;font:16px "Libre Franklin",sans-serif;min-height:44px;padding:
 .go button{white-space:nowrap}
 .samples{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin-top:10px;font-size:14px;color:var(--mute)}
 .samples button{min-height:36px;padding:0 10px;font-size:14px;border-width:1px}
+.samples .filebtn{min-height:36px;padding:0 10px;font-size:14px;border-width:1px;color:var(--ink)}
 .samples button[data-armed="1"]{background:#c62828;border-color:#c62828;color:#fff}
 .primary{background:var(--acc);border-color:var(--acc);color:#111;flex:1}
 </style>
@@ -78,6 +79,9 @@ select{width:100%;font:16px "Libre Franklin",sans-serif;min-height:44px;padding:
       <div class="chips" id="chips"></div>
       <div id="perr"></div>
       <div class="samples"><span>Load a sample:</span><button type="button" data-sample="teatime">Teatime cryptic 15 × 15</button><button type="button" data-sample="answers">18 sample answers</button></div>
+      <div class="samples"><span>Import from Excel or CSV:</span><label class="filebtn"><input type="file" id="xlsin" accept=".xlsx,.xlsm,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">Choose file</label><button type="button" class="dl" id="xltpl">Template</button></div>
+      <p class="help">Answers in column A, clues in column B. A header row (Answer, Clue) is fine, and multi-word answers don’t need quotes in a spreadsheet.</p>
+      <div id="ximp" role="status"></div>
     </div>
     <fieldset>
       <legend>Symmetry</legend>
@@ -989,6 +993,157 @@ $('#import').addEventListener('change', async e => {
     renderSaves();
   }, () => { clearTimeout(timer); $('#cnote').textContent = ''; db = null; cloudItems = []; renderSaves(); });
 })();
+
+// ---------- Excel / CSV import ----------
+// minimal .xlsx reader: unzip with the browser's own inflate, then read the first sheet's XML
+async function unzip(buf) {
+  const dv = new DataView(buf), u8 = new Uint8Array(buf), dec = new TextDecoder();
+  let e = -1;
+  for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 66000); i--) if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; }
+  if (e < 0) throw new Error('That file isn’t an Excel workbook (.xlsx).');
+  const files = {};
+  let p = dv.getUint32(e + 16, true);
+  for (let k = dv.getUint16(e + 10, true); k > 0 && dv.getUint32(p, true) === 0x02014b50; k--) {
+    const nl = dv.getUint16(p + 28, true);
+    files[dec.decode(u8.subarray(p + 46, p + 46 + nl))] = { method: dv.getUint16(p + 10, true), size: dv.getUint32(p + 20, true), off: dv.getUint32(p + 42, true) };
+    p += 46 + nl + dv.getUint16(p + 30, true) + dv.getUint16(p + 32, true);
+  }
+  return async name => {
+    const f = files[name];
+    if (!f) return null;
+    const start = f.off + 30 + dv.getUint16(f.off + 26, true) + dv.getUint16(f.off + 28, true);
+    const data = u8.subarray(start, start + f.size);
+    if (f.method === 0) return dec.decode(data);
+    if (f.method !== 8) throw new Error('That workbook uses a compression this app can’t read.');
+    return new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+  };
+}
+async function xlsxRows(buf) {
+  const read = await unzip(buf), xml = s => new DOMParser().parseFromString(s, 'application/xml');
+  const all = (d, t) => [...d.getElementsByTagNameNS('*', t)];
+  let path = 'xl/worksheets/sheet1.xml';
+  const wb = await read('xl/workbook.xml'), rels = await read('xl/_rels/workbook.xml.rels');
+  if (wb && rels) {
+    const s = all(xml(wb), 'sheet')[0], id = s && [...s.attributes].find(a => a.localName === 'id' && a.prefix);
+    const rel = id && all(xml(rels), 'Relationship').find(r => r.getAttribute('Id') === id.value);
+    if (rel) { const t = rel.getAttribute('Target'); path = t.startsWith('/') ? t.slice(1) : 'xl/' + t.replace(/^\.\//, ''); }
+  }
+  const ss = await read('xl/sharedStrings.xml');
+  const shared = ss ? all(xml(ss), 'si').map(si => all(si, 't').filter(t => t.parentNode.localName !== 'rPh').map(t => t.textContent).join('')) : [];
+  const sheet = await read(path);
+  if (!sheet) throw new Error('Couldn’t find a worksheet in that file.');
+  const rows = [];
+  for (const row of all(xml(sheet), 'row')) {
+    const out = [];
+    for (const c of all(row, 'c')) {
+      let col = 0;
+      for (const ch of (c.getAttribute('r') || '').replace(/[^A-Z]/g, '')) col = col * 26 + ch.charCodeAt(0) - 64;
+      const t = c.getAttribute('t'), v = (all(c, 'v')[0] || {}).textContent || '';
+      out[col ? col - 1 : out.length] = t === 's' ? (shared[+v] || '') : t === 'inlineStr' ? all(c, 't').map(x => x.textContent).join('') : t === 'b' ? (v === '1' ? 'TRUE' : 'FALSE') : v;
+    }
+    const r = +row.getAttribute('r');
+    rows[r ? r - 1 : rows.length] = out;
+  }
+  return Array.from(rows, r => Array.from(r || [], x => x == null ? '' : String(x)));
+}
+function csvRows(text) {
+  text = text.replace(/^\uFEFF/, '');
+  const first = text.split(/\r?\n/)[0] || '';
+  const delim = ['\t', ';', ','].map(d => [d, first.split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
+  const rows = [];
+  let row = [], f = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) { if (ch === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += ch; }
+    else if (ch === '"') q = true;
+    else if (ch === delim) { row.push(f); f = ''; }
+    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(f); rows.push(row); row = []; f = ''; }
+    else f += ch;
+  }
+  if (f || row.length) { row.push(f); rows.push(row); }
+  return rows;
+}
+// rows -> the answer box's own format; finds Answer/Clue headers if there are any
+function rowsToText(rows) {
+  rows = rows.map(r => r.map(c => String(c || '').replace(/\s+/g, ' ').trim()));
+  const isAns = c => /^(answers?|solutions?|words?)$/i.test(c);
+  let ai = 0, ci = 1, start = 0;
+  const h = rows.findIndex(r => r.some(isAns));
+  if (h >= 0 && h < 5) { ai = rows[h].findIndex(isAns); ci = rows[h].findIndex(c => /^clues?$/i.test(c)); start = h + 1; }
+  const lines = [];
+  for (const r of rows.slice(start)) {
+    const a = (r[ai] || '').replace(/["“”=]/g, '').trim();
+    if (!a) continue;
+    const cl = ci >= 0 ? (r[ci] || '') : '';
+    lines.push(cl ? `${a} = ${cl}` : /\s/.test(a) ? `"${a}"` : a);
+  }
+  return lines.join('\n');
+}
+let pendingImport = null;
+function applyImport(how) {
+  const { text, n, name } = pendingImport;
+  pendingImport = null;
+  if (how === 'add') $('#words').value = $('#words').value.replace(/\s+$/, '') + '\n' + text;
+  else { $('#words').value = text; $('#pname').value = name; cur = { id: null, src: null }; }
+  $('#ximp').innerHTML = `<p class="help">${how === 'add' ? 'Added' : 'Imported'} ${n} answer${n === 1 ? '' : 's'} from the spreadsheet.</p>`;
+  preview(); remember(); renderSaves(); run();
+}
+$('#xlsin').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  $('#ximp').innerHTML = '<p class="help">Reading the spreadsheet…</p>';
+  try {
+    if (/\.xls$/i.test(f.name)) throw new Error('Old .xls files can’t be read: in Excel use Save As › Excel Workbook (.xlsx) or CSV.');
+    const rows = /\.(csv|txt|tsv)$/i.test(f.name) || f.type === 'text/csv' ? csvRows(await f.text()) : await xlsxRows(await f.arrayBuffer());
+    const text = rowsToText(rows), n = CW.parse(text).words.length;
+    if (!n) throw new Error('No answers found. Put answers in column A (and clues in column B).');
+    pendingImport = { text, n, name: f.name.replace(/\.[^.]+$/, '').slice(0, 80) };
+    if (!$('#words').value.trim()) return applyImport('replace');
+    $('#ximp').innerHTML = `<p class="err">Found ${n} answer${n === 1 ? '' : 's'} in “${esc(f.name)}”. <span class="go" style="margin-top:8px"><button type="button" data-imp="replace">Replace current answers</button><button type="button" data-imp="add">Add to them</button></span></p>`;
+  } catch (err) {
+    $('#ximp').innerHTML = `<p class="err">${esc(err && err.message ? err.message : 'That file couldn’t be read.')}</p>`;
+  }
+});
+$('#ximp').addEventListener('click', e => { const b = e.target.closest('[data-imp]'); if (b && pendingImport) applyImport(b.dataset.imp); });
+// template workbook, written as a small uncompressed .xlsx
+function crc32(u8) {
+  let crc = ~0;
+  for (let i = 0; i < u8.length; i++) { let c = (crc ^ u8[i]) & 0xff; for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xEDB88320 : c >>> 1; crc = (crc >>> 8) ^ c; }
+  return ~crc >>> 0;
+}
+function zipStore(entries) {
+  const enc = new TextEncoder(), parts = [], cd = [];
+  let off = 0;
+  const hdr = (n, f) => { const b = new DataView(new ArrayBuffer(n)); f(b); return new Uint8Array(b.buffer); };
+  for (const [name, text] of entries) {
+    const nm = enc.encode(name), data = enc.encode(text), crc = crc32(data);
+    parts.push(hdr(30, b => { b.setUint32(0, 0x04034b50, true); b.setUint16(4, 20, true); b.setUint16(12, 33, true); b.setUint32(14, crc, true); b.setUint32(18, data.length, true); b.setUint32(22, data.length, true); b.setUint16(26, nm.length, true); }), nm, data);
+    cd.push(hdr(46, b => { b.setUint32(0, 0x02014b50, true); b.setUint16(4, 20, true); b.setUint16(6, 20, true); b.setUint16(14, 33, true); b.setUint32(16, crc, true); b.setUint32(20, data.length, true); b.setUint32(24, data.length, true); b.setUint16(28, nm.length, true); b.setUint32(42, off, true); }), nm);
+    off += 30 + nm.length + data.length;
+  }
+  const cdSize = cd.reduce((s, x) => s + x.length, 0);
+  const end = hdr(22, b => { b.setUint32(0, 0x06054b50, true); b.setUint16(8, entries.length, true); b.setUint16(10, entries.length, true); b.setUint32(12, cdSize, true); b.setUint32(16, off, true); });
+  return new Blob([...parts, ...cd, end]);
+}
+function templateXlsx() {
+  const NS = 'http://schemas.openxmlformats.org/', X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  const rows = [['Answer', 'Clue'], ['ICE CREAM', 'Cold dessert'], ['SELF-RAISING', 'Flour that does the work itself'], ['QUEUE', 'Line formed by a letter, we hear']];
+  const sheetData = rows.map((r, i) => `<row r="${i + 1}">${r.map((v, j) => `<c r="${'AB'[j]}${i + 1}" t="inlineStr"${i ? '' : ' s="1"'}><is><t>${esc(v)}</t></is></c>`).join('')}</row>`).join('');
+  return zipStore([
+    ['[Content_Types].xml', `${X}<Types xmlns="${NS}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`],
+    ['_rels/.rels', `${X}<Relationships xmlns="${NS}package/2006/relationships"><Relationship Id="rId1" Type="${NS}officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ['xl/workbook.xml', `${X}<workbook xmlns="${NS}spreadsheetml/2006/main" xmlns:r="${NS}officeDocument/2006/relationships"><sheets><sheet name="Answers" sheetId="1" r:id="rId1"/></sheets></workbook>`],
+    ['xl/_rels/workbook.xml.rels', `${X}<Relationships xmlns="${NS}package/2006/relationships"><Relationship Id="rId1" Type="${NS}officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${NS}officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+    ['xl/styles.xml', `${X}<styleSheet xmlns="${NS}spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
+    ['xl/worksheets/sheet1.xml', `${X}<worksheet xmlns="${NS}spreadsheetml/2006/main"><cols><col min="1" max="1" width="26" customWidth="1"/><col min="2" max="2" width="70" customWidth="1"/></cols><sheetData>${sheetData}</sheetData></worksheet>`],
+  ]);
+}
+$('#xltpl').addEventListener('click', async () => {
+  if (!dl) return;
+  try { await dl.save({ filename: 'crossword-answers-template.xlsx', data: templateXlsx() }); }
+  catch (err) { if (!err || err.code !== 'declined') $('#ximp').innerHTML = '<p class="err">The template download didn’t go through.</p>'; }
+});
 
 // ---------- samples ----------
 const TEATIME = {"text":"QUEUE = Line formed by a letter, we hear\nSCONE = Son with ice-cream holder gets cream tea item\nJAM = Preserve a hold-up\nPUDDING = Northern Irish party returns to ring for afters\nMARMITE = Spoil a tiny creature you'll love or hate\nDRIZZLE = Daughter's charm with the French makes light rain\nCRICKET = Game insect\nCRUMPET = Cold drink, darling, for a teatime treat\nBISCUIT = Something to dunk: two-way suit taking clubs\nPUB = Local found in republic\nTRIFLE = Dessert of little consequence\nKETTLE = Settle, swapping son for king, it's always being put on\nJUMPER = Pullover that clears fences\nBROLLY = Bishop's roll with an unknown keeps the rain off\nROAST = Criticise Sunday dinner\nFOG = Cloud murk\nMIST = Haze overlooked, we hear\nTART = Sharp pastry\nCOCKLES = Rooster with the Parisian shellfish\nCHEDDAR = Cheese gorge\nPIE = Circle's constant energy in a pastry dish\nBEANS = Banes cooked for a toast topping\nTRAIN = Coach for the railway\nTEAPOT = Top tea brewed in this\nPUZZLE = This, for one, needs solving","mode":"rot","size":15,"bars":false,"layout":{"S":15,"pl":[{"k":"QUEUE","r":5,"c":7,"d":1},{"k":"SCONE","r":11,"c":10,"d":0},{"k":"ROAST","r":3,"c":0,"d":0},{"k":"JAM","r":2,"c":2,"d":1},{"k":"FOG","r":10,"c":12,"d":1},{"k":"MIST","r":11,"c":7,"d":1},{"k":"TART","r":0,"c":7,"d":1},{"k":"PUDDING","r":12,"c":3,"d":0},{"k":"MARMITE","r":2,"c":5,"d":0},{"k":"DRIZZLE","r":2,"c":0,"d":1},{"k":"COCKLES","r":6,"c":14,"d":1},{"k":"CRICKET","r":0,"c":9,"d":1},{"k":"CHEDDAR","r":8,"c":5,"d":1},{"k":"CRUMPET","r":8,"c":5,"d":0},{"k":"BISCUIT","r":6,"c":3,"d":0},{"k":"PUB","r":12,"c":3,"d":1},{"k":"PIE","r":0,"c":11,"d":1},{"k":"BEANS","r":7,"c":10,"d":1},{"k":"TRAIN","r":3,"c":4,"d":1},{"k":"TRIFLE","r":14,"c":7,"d":0},{"k":"TEAPOT","r":0,"c":2,"d":0},{"k":"KETTLE","r":4,"c":9,"d":0},{"k":"PUZZLE","r":10,"c":0,"d":0},{"k":"JUMPER","r":9,"c":1,"d":1},{"k":"BROLLY","r":0,"c":13,"d":1}]},"name":"Teatime cryptic 15x15"};
