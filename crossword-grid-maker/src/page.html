@@ -34,7 +34,7 @@ h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 8px;font-weight:80
 .lede{margin:0;color:var(--mute);max-width:62ch}
 </style>
 <header class="band"><div class="wrap">
-  <h1>Crossword grid maker</h1>
+  <h1 id="title">Crossword grid maker</h1>
   <p class="lede">Type your answers, pick a symmetry, and get a numbered blank grid with its enumerations, plus the filled-in solution.</p>
 </div></header>
 
@@ -203,7 +203,7 @@ BROLLY = Bishop's roll with an unknown keeps the rain off
 KETTLE = Settle, swapping son for king, it's always being put on
 MARMITE = Spoil a tiny creature you'll love or hate
 JUMPER = Pullover that clears fences
-TRIFLE = Pudding of little consequence
+TRIFLE = Dessert of little consequence
 CRICKET = Game insect
 PUB = Local found in republic
 JAM = Preserve a hold-up
@@ -282,7 +282,7 @@ function wrapText(text, max) {
   if (cur) lines.push(cur);
   return lines.length ? lines : [''];
 }
-function sheetSVG(m, { filled, bars }) {
+function sheetSVG(m, { filled, bars, title }) {
   const G = m.S * C + P * 2, pad = 20, gap = 30, colW = 300, lh = 21, head = 30;
   const inner = gridSVG(m, { filled, bars }).replace('<svg ', `<svg x="${pad}" y="${pad}" `);
   const cols = [0, 1].map((d, ci) => {
@@ -303,8 +303,11 @@ function sheetSVG(m, { filled, bars }) {
     }
     return { o, h: y - pad };
   });
-  const Wt = pad + G + gap + colW * 2 + pad, Ht = pad + Math.max(G, cols[0].h, cols[1].h) + pad;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${Wt} ${Ht}" width="${Wt}" height="${Ht}" font-family="Helvetica, Arial, sans-serif"><rect width="${Wt}" height="${Ht}" fill="#fff"/>${inner}${cols[0].o}${cols[1].o}</svg>`;
+  // a saved puzzle's name goes across the top
+  const top = title ? 44 : 0;
+  const Wt = pad + G + gap + colW * 2 + pad, Ht = top + pad + Math.max(G, cols[0].h, cols[1].h) + pad;
+  const heading = title ? `<text x="${pad}" y="${pad + 22}" font-size="24" font-weight="700" fill="#111">${esc(title)}</text>` : '';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${Wt} ${Ht}" width="${Wt}" height="${Ht}" font-family="Helvetica, Arial, sans-serif"><rect width="${Wt}" height="${Ht}" fill="#fff"/>${heading}<g transform="translate(0 ${top})">${inner}${cols[0].o}${cols[1].o}</g></svg>`;
 }
 function listHTML(m, solution) {
   return [0, 1].map(d => {
@@ -414,10 +417,10 @@ const browserDl = {
   if (!dl && !window.claude) dl = browserDl;
   document.body.classList.toggle('can-dl', !!dl);
 })();
-function printable(m, bars) {
+function printable(m, bars, title) {
   const css = `body{font:11pt/1.45 Helvetica,Arial,sans-serif;color:#111;margin:0}@page{size:A4;margin:14mm}.pg{page-break-after:always}.pg:last-child{page-break-after:auto}h1{font-size:18pt;margin:0 0 4mm}svg{width:150mm;height:auto;display:block;margin:0 auto 6mm}.cols{display:flex;gap:10mm}.cols>div{flex:1}h3{margin:0 0 2mm;font-size:12pt}ol{list-style:none;margin:0;padding:0}li{display:flex;gap:2mm;margin:0 0 1.6mm}.n{font-weight:bold;min-width:7mm;text-align:right}.cl{flex:1;border-bottom:1px dotted #777}.ans{flex:1;font-weight:bold}.ct{flex:1}.en{color:#555}`;
   const lists = sol => `<div class="cols">${[0, 1].map(d => `<div><h3>${d ? 'Down' : 'Across'}</h3><ol>${m.entries.filter(e => e.d === d).map(e => `<li><span class="n">${e.num}</span>${sol ? `<span class="ans">${esc(e.word.display)}</span>` : e.word.clue ? `<span class="ct">${esc(e.word.clue)}</span>` : '<span class="cl"></span>'}<span class="en">(${e.word.enumeration})</span></li>`).join('')}</ol></div>`).join('')}</div>`;
-  return `<!DOCTYPE html><html lang="en-GB"><head><meta charset="utf-8"><title>Crossword</title><style>${css}</style></head><body><div class="pg"><h1>Crossword</h1>${gridSVG(m, { filled: false, bars })}${lists(false)}</div><div class="pg"><h1>Solution</h1>${gridSVG(m, { filled: true, bars: true })}${lists(true)}</div></body></html>`;
+  return `<!DOCTYPE html><html lang="en-GB"><head><meta charset="utf-8"><title>${esc(title || 'Crossword')}</title><style>${css}</style></head><body><div class="pg"><h1>${esc(title || 'Crossword')}</h1>${gridSVG(m, { filled: false, bars })}${lists(false)}</div><div class="pg"><h1>${title ? esc(title) + ': solution' : 'Solution'}</h1>${gridSVG(m, { filled: true, bars: true })}${lists(true)}</div></body></html>`;
 }
 async function png(svg) {
   const img = new Image();
@@ -433,15 +436,16 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('[data-dl]');
   if (!b || !model || !dl) return;
   const kind = b.dataset.dl, bars = $('#bars').checked;
-  const p = sheetSVG(model, { filled: false, bars }), s = sheetSVG(model, { filled: true, bars: true });
+  const t = savedName(), base = (t.replace(/[^A-Za-z0-9 _.-]+/g, '').replace(/\s+/g, ' ').trim() || 'crossword') + (t ? ' - ' : '-');
+  const p = sheetSVG(model, { filled: false, bars, title: t }), s = sheetSVG(model, { filled: true, bars: true, title: t ? t + ': solution' : '' });
   $('#dlnote').textContent = '';
   try {
     const file =
-      kind === 'p-svg' ? { filename: 'crossword-puzzle.svg', data: p } :
-      kind === 's-svg' ? { filename: 'crossword-solution.svg', data: s } :
-      kind === 'p-png' ? { filename: 'crossword-puzzle.png', data: await png(p) } :
-      kind === 's-png' ? { filename: 'crossword-solution.png', data: await png(s) } :
-      { filename: 'crossword-printable.html', data: printable(model, bars) };
+      kind === 'p-svg' ? { filename: base + 'puzzle.svg', data: p } :
+      kind === 's-svg' ? { filename: base + 'solution.svg', data: s } :
+      kind === 'p-png' ? { filename: base + 'puzzle.png', data: await png(p) } :
+      kind === 's-png' ? { filename: base + 'solution.png', data: await png(s) } :
+      { filename: base + 'printable.html', data: printable(model, bars, t) };
     await dl.save(file);
   } catch (err) {
     const code = err && err.code;
@@ -482,7 +486,19 @@ async function save(asNew) {
 function allSaves() {
   return [...cloudItems.map(x => ({ ...x, src: 'cloud' })), ...localItems.map(x => ({ ...x, src: 'local' }))].sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
 }
+// the open puzzle's saved name ('' when it hasn't been saved)
+function savedName() {
+  if (!cur.id) return '';
+  const x = allSaves().find(s => s.id === cur.id && s.src === cur.src);
+  return String((x && x.name) || '').trim();
+}
+function updateTitle() {
+  const n = savedName();
+  $('#title').textContent = n || 'Crossword grid maker';
+  document.title = n ? n + ' · Crossword grid maker' : 'Crossword Grid Maker';
+}
 function renderSaves() {
+  updateTitle();
   $('#swhere').textContent = db ? 'Saved to your Claude account, so they’re on any device you use.' : 'Saves are kept in this browser. Download a save file to keep a copy or move it to another device.';
   const items = allSaves();
   $('#savelist').innerHTML = items.length ? items.map(x => {
