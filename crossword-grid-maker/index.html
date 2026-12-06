@@ -61,6 +61,9 @@ fieldset{border:0;padding:0;margin:0}
 select{width:100%;font:16px "Libre Franklin",sans-serif;min-height:44px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);margin-top:8px}
 .go{display:flex;gap:10px;flex-wrap:wrap}
 .go button{white-space:nowrap}
+.samples{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin-top:10px;font-size:14px;color:var(--mute)}
+.samples button{min-height:36px;padding:0 10px;font-size:14px;border-width:1px}
+.samples button[data-armed="1"]{background:#c62828;border-color:#c62828;color:#fff}
 .primary{background:var(--acc);border-color:var(--acc);color:#111;flex:1}
 </style>
 <main class="band" style="padding-top:12px"><div class="wrap tool">
@@ -74,6 +77,7 @@ select{width:100%;font:16px "Libre Franklin",sans-serif;min-height:44px;padding:
       <div class="count" id="count"></div>
       <div class="chips" id="chips"></div>
       <div id="perr"></div>
+      <div class="samples"><span>Load a sample:</span><button type="button" data-sample="teatime">Teatime cryptic 15 × 15</button><button type="button" data-sample="answers">18 sample answers</button></div>
     </div>
     <fieldset>
       <legend>Symmetry</legend>
@@ -985,6 +989,33 @@ $('#import').addEventListener('change', async e => {
     renderSaves();
   }, () => { clearTimeout(timer); $('#cnote').textContent = ''; db = null; cloudItems = []; renderSaves(); });
 })();
+
+// ---------- samples ----------
+const TEATIME = {"text":"QUEUE = Line formed by a letter, we hear\nSCONE = Son with ice-cream holder gets cream tea item\nJAM = Preserve a hold-up\nPUDDING = Northern Irish party returns to ring for afters\nMARMITE = Spoil a tiny creature you'll love or hate\nDRIZZLE = Daughter's charm with the French makes light rain\nCRICKET = Game insect\nCRUMPET = Cold drink, darling, for a teatime treat\nBISCUIT = Something to dunk: two-way suit taking clubs\nPUB = Local found in republic\nTRIFLE = Dessert of little consequence\nKETTLE = Settle, swapping son for king, it's always being put on\nJUMPER = Pullover that clears fences\nBROLLY = Bishop's roll with an unknown keeps the rain off\nROAST = Criticise Sunday dinner\nFOG = Cloud murk\nMIST = Haze overlooked, we hear\nTART = Sharp pastry\nCOCKLES = Rooster with the Parisian shellfish\nCHEDDAR = Cheese gorge\nPIE = Circle's constant energy in a pastry dish\nBEANS = Banes cooked for a toast topping\nTRAIN = Coach for the railway\nTEAPOT = Top tea brewed in this\nPUZZLE = This, for one, needs solving","mode":"rot","size":15,"bars":false,"layout":{"S":15,"pl":[{"k":"QUEUE","r":5,"c":7,"d":1},{"k":"SCONE","r":11,"c":10,"d":0},{"k":"ROAST","r":3,"c":0,"d":0},{"k":"JAM","r":2,"c":2,"d":1},{"k":"FOG","r":10,"c":12,"d":1},{"k":"MIST","r":11,"c":7,"d":1},{"k":"TART","r":0,"c":7,"d":1},{"k":"PUDDING","r":12,"c":3,"d":0},{"k":"MARMITE","r":2,"c":5,"d":0},{"k":"DRIZZLE","r":2,"c":0,"d":1},{"k":"COCKLES","r":6,"c":14,"d":1},{"k":"CRICKET","r":0,"c":9,"d":1},{"k":"CHEDDAR","r":8,"c":5,"d":1},{"k":"CRUMPET","r":8,"c":5,"d":0},{"k":"BISCUIT","r":6,"c":3,"d":0},{"k":"PUB","r":12,"c":3,"d":1},{"k":"PIE","r":0,"c":11,"d":1},{"k":"BEANS","r":7,"c":10,"d":1},{"k":"TRAIN","r":3,"c":4,"d":1},{"k":"TRIFLE","r":14,"c":7,"d":0},{"k":"TEAPOT","r":0,"c":2,"d":0},{"k":"KETTLE","r":4,"c":9,"d":0},{"k":"PUZZLE","r":10,"c":0,"d":0},{"k":"JUMPER","r":9,"c":1,"d":1},{"k":"BROLLY","r":0,"c":13,"d":1}]},"name":"Teatime cryptic 15x15"};
+// a second tap is needed before replacing answers already typed in
+function confirmReplace(b, label) {
+  if (!$('#words').value.trim() || b.dataset.armed === '1') { b.dataset.armed = ''; b.textContent = label; return true; }
+  b.dataset.armed = '1'; b.textContent = 'Replace current answers? Tap again';
+  setTimeout(() => { b.dataset.armed = ''; b.textContent = label; }, 4000);
+  return false;
+}
+document.querySelector('.samples').addEventListener('click', e => {
+  const b = e.target.closest('[data-sample]');
+  if (!b) return;
+  const label = b.dataset.sample === 'teatime' ? 'Teatime cryptic 15 × 15' : '18 sample answers';
+  if (!confirmReplace(b, label)) return;
+  if (b.dataset.sample === 'teatime') {
+    openSave(TEATIME, true);
+    note('Loaded the Teatime cryptic sample. Press Save to keep a copy in My crosswords.');
+  } else {
+    $('#words').value = SAMPLE; $('#pname').value = '';
+    document.querySelector('input[name=mode][value="none"]').checked = true;
+    $('#size').value = '0';
+    cur = { id: null, src: null };
+    renderSaves(); run();
+    note('Loaded the 18 sample answers with cryptic clues.');
+  }
+});
 
 // ---------- start: reopen the last grid, or build the sample ----------
 const startWords = preview();

@@ -17,6 +17,8 @@ Type in a list of answers and it builds a UK-style blocked crossword grid that f
 - **Symmetry:** none, rotational (the UK standard), one plane (left–right or top–bottom) or two planes.
 - **Grid size:** auto (smallest that fits) or fixed from 9 × 9 to 25 × 25.
 - **Downloads:** puzzle and solution as SVG or PNG (grid plus the clue lists), and a two-page printable HTML page.
+- **Samples:** "Load a sample" opens the Teatime cryptic 15 × 15 (exact layout) or the original 18 sample answers with cryptic clues.
+- **New puzzle:** clears everything to start again (asks for a second tap first).
 - **Saving:** named saves under "My crosswords", plus a downloadable save file (`.json`) you can open again with "Open save file". It also reopens your last grid automatically.
 
 Saves are kept in the browser when the page is hosted as a plain website (such as GitHub Pages). When it runs as a Claude artifact they go to your Claude account instead.
