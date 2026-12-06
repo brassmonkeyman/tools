@@ -102,7 +102,7 @@ select{width:100%;font:16px "Libre Franklin",sans-serif;min-height:44px;padding:
 .slist b{display:block;font-weight:600;overflow-wrap:anywhere}
 .slist small{display:block;color:var(--mute);font-size:13px}
 .slist button{min-height:40px;padding:0 12px;font-size:14px}
-.slist .del[data-armed="1"]{background:#c62828;border-color:#c62828;color:#fff}
+.slist .del[data-armed="1"],#newp[data-armed="1"]{background:#c62828;border-color:#c62828;color:#fff}
 .bk{display:flex;flex-wrap:wrap;gap:8px}
 .bk button,.filebtn{min-height:40px;font:600 14px Archivo,sans-serif;padding:0 12px;border-radius:8px;border:2px solid var(--ink);display:inline-flex;align-items:center;cursor:pointer}
 .filebtn input{position:absolute;opacity:0;width:1px;height:1px}
@@ -112,6 +112,7 @@ select{width:100%;font:16px "Libre Franklin",sans-serif;min-height:44px;padding:
     <div><h2 id="sv-h">My crosswords</h2><p class="where" id="swhere">Saves are kept in this browser.</p></div>
     <div><label for="pname">Name</label><input class="tin" id="pname" type="text" maxlength="80" placeholder="Untitled crossword" autocomplete="off"></div>
     <div class="go"><button type="button" class="primary" id="save">Save</button><button type="button" id="saveas">Save as new</button></div>
+    <button type="button" id="newp">New puzzle</button>
     <p class="snote" id="snote" role="status"></p>
     <ul class="slist" id="savelist"></ul>
     <p class="snote" id="cnote"></p>
@@ -178,7 +179,7 @@ select{width:100%;font:16px "Libre Franklin",sans-serif;min-height:44px;padding:
       </div>
       <p class="note" id="dlnote"></p>
     </div>
-    <p class="note">The answers and cryptic clues loaded first are a sample — replace them with your own.</p>
+    <p class="note">The answers and cryptic clues loaded first are a sample — press New puzzle to start your own.</p>
   </section>
 </div></main>
 
@@ -321,7 +322,16 @@ function draw() {
 }
 
 // ---------- generate ----------
+// blank state: no grid yet
+function showEmpty(msg) {
+  model = null;
+  ['#pgrid', '#sgrid', '#plist', '#slist', '#warn', '#pmeta'].forEach(s => { $(s).innerHTML = ''; });
+  document.querySelectorAll('.sheet').forEach(s => { s.hidden = true; });
+  $('#again').hidden = true;
+  $('#status').textContent = msg;
+}
 function showResult(o) {
+  document.querySelectorAll('.sheet').forEach(s => { s.hidden = false; });
   const total = model.entries.length + model.unplaced.length;
   const placed = total - model.unplaced.length;
   const symOk = CW.isSymmetric(model);
@@ -342,7 +352,7 @@ async function run() {
   if (running) return;
   const words = preview();
   remember();
-  if (!words.length) { $('#status').textContent = 'Add some answers first.'; return; }
+  if (!words.length) { showEmpty('Add some answers first, then press Generate grid.'); return; }
   running = true; $('#gen').disabled = $('#again').disabled = true;
   const o = opts(), total = words.length;
   $('#status').textContent = 'Building grid…';
@@ -498,6 +508,22 @@ function openSave(x, imported) {
   note(imported ? `Opened “${name || 'crossword'}” from the file. Press Save to keep it here.` : `Opened “${name || 'crossword'}”.`);
 }
 $('#save').addEventListener('click', () => save(false));
+$('#newp').addEventListener('click', e => {
+  const b = e.currentTarget;
+  if ($('#words').value.trim() && b.dataset.armed !== '1') {
+    b.dataset.armed = '1'; b.textContent = 'Clear everything? Tap again';
+    setTimeout(() => { b.dataset.armed = ''; b.textContent = 'New puzzle'; }, 4000);
+    return;
+  }
+  b.dataset.armed = ''; b.textContent = 'New puzzle';
+  $('#words').value = ''; $('#pname').value = '';
+  cur = { id: null, src: null };
+  preview();
+  showEmpty('New puzzle: type your answers (and clues), then press Generate grid.');
+  remember(); renderSaves();
+  note(cur.id ? '' : 'Started a new puzzle. Anything you saved is still in the list.');
+  $('#words').focus();
+});
 $('#saveas').addEventListener('click', () => save(true));
 $('#pname').addEventListener('input', remember);
 $('#savelist').addEventListener('click', async e => {
@@ -552,7 +578,9 @@ $('#import').addEventListener('change', async e => {
 const startWords = preview();
 if (saved.layout) { model = CW.restore(startWords, saved.layout, opts().mode); if (saved.cur && saved.cur.id) cur = saved.cur; }
 renderSaves();
-if (model && model.entries.length) showResult(opts()); else { model = null; run(); }
+if (model && model.entries.length) showResult(opts());
+else if (!startWords.length) showEmpty('Type your answers (and clues), then press Generate grid.');
+else { model = null; run(); }
 }
 </script>
 </body>
