@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tools</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@800&family=Libre+Franklin:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111);--ink:light-dark(#111,#f0f0f0);--mute:light-dark(#5b5b5b,#a9a9a9);--panel:light-dark(#f1f1ef,#1d1d1d);--acc:#ffd000}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Libre Franklin",system-ui,sans-serif}
+main{max-width:900px;margin:0 auto;padding:clamp(28px,5vw,64px) max(5vw,16px)}
+h1{font:800 clamp(32px,5vw,48px)/1.05 Archivo,sans-serif;margin:0 0 8px}
+p{color:var(--mute);margin:0 0 28px}
+ul{list-style:none;padding:0;margin:0;display:grid;gap:14px}
+a.card{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center;padding:16px;border-radius:14px;background:var(--panel);color:inherit;text-decoration:none;border:2px solid transparent}
+a.card:hover,a.card:focus-visible{border-color:var(--ink);outline:none}
+a.card b{display:block;font:800 20px Archivo,sans-serif}
+a.card span{color:var(--mute);font-size:15px}
+svg{display:block}
+</style>
+</head>
+<body>
+<main>
+  <h1>Tools</h1>
+  <p>Small browser tools. Each one runs in the page, with nothing to install.</p>
+  <ul>
+    <li>
+      <a class="card" href="crossword-grid-maker/">
+        <svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true">
+          <rect x="1" y="1" width="54" height="54" fill="#fff" stroke="#111" stroke-width="2"/>
+          <g fill="#111"><rect x="1" y="1" width="18" height="18"/><rect x="37" y="37" width="18" height="18"/><rect x="37" y="1" width="18" height="18"/><rect x="1" y="37" width="18" height="18"/></g>
+          <path d="M19 1v54M37 1v54M1 19h54M1 37h54" stroke="#111" stroke-width="1.5"/>
+        </svg>
+        <div><b>Crossword grid maker</b><span>Turn a list of answers into a UK-style crossword grid, with clues, symmetry options, image exports and saved puzzles.</span></div>
+      </a>
+    </li>
+  </ul>
+</main>
+</body>
+</html>

@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crossword Grid Maker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Libre+Franklin:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a puzzle editor's desk — crisp, practical, newspaper-plain.
+   IDEA: the puzzle page of a British paper: blocked grid, clue columns, enumerations.
+   PICTURE: the generated grids themselves, on white paper, numbered like print.
+   COLOUR and TYPE: newsprint white, ink black, highlighter yellow; Archivo headings, Libre Franklin text.
+   LAYOUT: controls column beside results; stacks title, controls, grids on phones. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111);--ink:light-dark(#111,#f0f0f0);--mute:light-dark(#5b5b5b,#a9a9a9);--panel:light-dark(#f1f1ef,#1d1d1d);--line:light-dark(#d4d4d0,#353535);--acc:#ffd000;--warn:light-dark(#fff4c2,#3a3110)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,button,.btn{font-family:Archivo,"Arial Narrow",sans-serif}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+button{font:600 16px Archivo,sans-serif;min-height:44px;padding:0 18px;border-radius:8px;border:2px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button:focus-visible,textarea:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.5;cursor:progress}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header.band{padding-bottom:8px}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 8px;font-weight:800;text-wrap:balance}
+.lede{margin:0;color:var(--mute);max-width:62ch}
+</style>
+<header class="band"><div class="wrap">
+  <h1>Crossword grid maker</h1>
+  <p class="lede">Type your answers, pick a symmetry, and get a numbered blank grid with its enumerations, plus the filled-in solution.</p>
+</div></header>
+
+<style>
+.tool{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:900px){.tool{grid-template-columns:minmax(0,1fr)}}
+.ctl{background:var(--panel);border-radius:14px;padding:20px;display:grid;gap:18px}
+.ctl label,.ctl legend{font-weight:600;font-size:15px}
+textarea{width:100%;min-height:170px;font:16px/1.5 ui-monospace,Menlo,Consolas,monospace;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);resize:vertical}
+.help{font-size:14px;color:var(--mute);margin:6px 0 0}
+.help code{font-size:13px;background:var(--bg);padding:1px 5px;border-radius:4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;max-height:170px;overflow:auto}
+.chip{font-size:13px;padding:3px 8px;border-radius:999px;background:var(--bg);border:1px solid var(--line);white-space:nowrap}
+.chip b{font-weight:600}.chip i{font-style:normal;color:var(--mute)}
+.count{font-size:14px;color:var(--mute);margin-top:8px}
+.err{font-size:14px;margin:8px 0 0;padding:8px 10px;border-radius:8px;background:var(--warn)}
+fieldset{border:0;padding:0;margin:0}
+.opts{display:grid;gap:6px;margin-top:8px}
+.opt{display:flex;gap:10px;align-items:center;min-height:44px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:400;font-size:15px}
+.opt input{width:20px;height:20px;accent-color:#111;flex:none}
+.opt:has(input:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.opt svg{flex:none;margin-left:auto}
+.opt small{display:block;color:var(--mute);font-size:13px}
+select{width:100%;font:16px "Libre Franklin",sans-serif;min-height:44px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);margin-top:8px}
+.go{display:flex;gap:10px;flex-wrap:wrap}
+.go button{white-space:nowrap}
+.primary{background:var(--acc);border-color:var(--acc);color:#111;flex:1}
+</style>
+<main class="band" style="padding-top:12px"><div class="wrap tool">
+  <div class="left">
+  <form class="ctl" id="ctl" autocomplete="off">
+    <div>
+      <label for="words">Answers</label>
+      <textarea id="words" spellcheck="false"></textarea>
+      <p class="help">Separate answers with spaces, commas or new lines. Put multi-word answers in double quotes, like <code>"ICE CREAM"</code>. Hyphens are kept: <code>SELF-RAISING</code> becomes (4-7).</p>
+      <p class="help"><b>Clues:</b> type them into the puzzle list after generating, or put one answer per line with <code>=</code> and the clue: <code>"ICE CREAM" = Cold dessert</code></p>
+      <div class="count" id="count"></div>
+      <div class="chips" id="chips"></div>
+      <div id="perr"></div>
+    </div>
+    <fieldset>
+      <legend>Symmetry</legend>
+      <div class="opts" id="modes"></div>
+      <div id="shint"></div>
+    </fieldset>
+    <div>
+      <label for="size">Grid size</label>
+      <select id="size"></select>
+    </div>
+    <div class="go">
+      <button type="submit" class="primary" id="gen">Generate grid</button>
+      <button type="button" id="again" hidden>Try another layout</button>
+    </div>
+  </form>
+<style>
+.left{display:grid;gap:20px}
+.saves h2{font-size:22px;line-height:1.1;margin:0;font-weight:800}
+.saves .where{font-size:14px;color:var(--mute);margin:4px 0 0}
+.tin{width:100%;font:16px "Libre Franklin",sans-serif;min-height:44px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);margin-top:8px}
+.snote{font-size:14px;margin:0;min-height:1.2em}
+.slist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.slist li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:8px 10px;border-radius:8px;background:var(--bg);border:1px solid var(--line)}
+.slist li.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.slist li.empty{display:block;color:var(--mute);font-size:14px}
+.slist b{display:block;font-weight:600;overflow-wrap:anywhere}
+.slist small{display:block;color:var(--mute);font-size:13px}
+.slist button{min-height:40px;padding:0 12px;font-size:14px}
+.slist .del[data-armed="1"]{background:#c62828;border-color:#c62828;color:#fff}
+.bk{display:flex;flex-wrap:wrap;gap:8px}
+.bk button,.filebtn{min-height:40px;font:600 14px Archivo,sans-serif;padding:0 12px;border-radius:8px;border:2px solid var(--ink);display:inline-flex;align-items:center;cursor:pointer}
+.filebtn input{position:absolute;opacity:0;width:1px;height:1px}
+.filebtn:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+</style>
+  <section class="ctl saves" aria-labelledby="sv-h">
+    <div><h2 id="sv-h">My crosswords</h2><p class="where" id="swhere">Saves are kept in this browser.</p></div>
+    <div><label for="pname">Name</label><input class="tin" id="pname" type="text" maxlength="80" placeholder="Untitled crossword" autocomplete="off"></div>
+    <div class="go"><button type="button" class="primary" id="save">Save</button><button type="button" id="saveas">Save as new</button></div>
+    <p class="snote" id="snote" role="status"></p>
+    <ul class="slist" id="savelist"></ul>
+    <p class="snote" id="cnote"></p>
+    <div class="bk"><button type="button" class="dl" id="export">Download save file</button><label class="filebtn"><input type="file" id="import" accept=".json,application/json">Open save file</label></div>
+  </section>
+  </div>
+
+<style>
+.out{display:grid;gap:26px}
+.status{font-size:15px;padding:10px 14px;border-radius:10px;background:var(--panel)}
+.status b{font-weight:600}
+.warn{padding:12px 14px;border-radius:10px;background:var(--warn);font-size:15px}
+.warn ul{margin:6px 0 0;padding-left:20px}
+.sheet{border-top:3px solid var(--ink);padding-top:12px}
+.sheet h2{font-size:26px;line-height:1.1;margin:0 0 12px;font-weight:800;display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
+.sheet h2 span{font:400 15px "Libre Franklin",sans-serif;color:var(--mute)}
+.pair{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:22px;align-items:start}
+@media(max-width:700px){.pair{grid-template-columns:minmax(0,1fr)}}
+.paper{background:#fff;padding:10px;border-radius:6px;box-shadow:0 1px 0 var(--line),0 6px 20px rgba(0,0,0,.08);max-width:620px}
+.paper svg{display:block;width:100%;height:auto}
+.lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:18px}
+.clin{flex:1;font:15px "Libre Franklin",sans-serif;border:0;border-bottom:1px dotted var(--mute);background:transparent;color:var(--ink);padding:6px 2px;min-height:38px;border-radius:0}
+.clin::placeholder{color:var(--mute);opacity:.7}
+.clin:focus{outline:none;border-bottom:2px solid var(--ink);background:var(--warn)}
+.lists h3{font-size:17px;margin:0 0 6px;font-weight:800}
+.lists ol{list-style:none;margin:0;padding:0;display:grid;gap:5px}
+.lists li{display:flex;gap:8px;align-items:baseline;font-size:15px}
+.lists .n{font-weight:600;min-width:1.6em;text-align:right;flex:none}
+.lists .cl{flex:1;border-bottom:1px dotted var(--mute);min-height:1.2em}
+.lists .ans{flex:1;font-weight:600;letter-spacing:.02em;overflow-wrap:anywhere}
+.lists .en{color:var(--mute);white-space:nowrap;flex:none}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.tools button{min-height:40px;font-size:15px;padding:0 14px}
+.tick{display:flex;gap:8px;align-items:center;font-size:15px;min-height:44px;margin-right:auto;cursor:pointer}
+.tick input{width:20px;height:20px;accent-color:#111}
+.dl{display:none}.can-dl .dl{display:inline-flex;align-items:center}
+.note{font-size:13px;color:var(--mute);margin:0}
+</style>
+  <section class="out" aria-live="polite">
+    <div class="status" id="status">Building a grid from the sample answers…</div>
+    <div id="warn"></div>
+    <div class="sheet">
+      <h2>Puzzle <span id="pmeta"></span></h2>
+      <div class="pair">
+        <div class="paper" id="pgrid"></div>
+        <div class="lists" id="plist"></div>
+      </div>
+      <div class="tools">
+        <label class="tick"><input type="checkbox" id="bars"> Show word breaks on the puzzle grid</label>
+        <button type="button" class="dl" data-dl="p-svg">Puzzle SVG</button>
+        <button type="button" class="dl" data-dl="p-png">Puzzle PNG</button>
+      </div>
+    </div>
+    <div class="sheet">
+      <h2>Solution</h2>
+      <div class="pair">
+        <div class="paper" id="sgrid"></div>
+        <div class="lists" id="slist"></div>
+      </div>
+      <div class="tools">
+        <button type="button" class="dl" data-dl="s-svg">Solution SVG</button>
+        <button type="button" class="dl" data-dl="s-png">Solution PNG</button>
+        <button type="button" class="dl" data-dl="print">Printable page (.html)</button>
+      </div>
+      <p class="note" id="dlnote"></p>
+    </div>
+    <p class="note">The answers and cryptic clues loaded first are a sample — replace them with your own.</p>
+  </section>
+</div></main>
+
+<script>
+const CW = (() => {
+  // ---------- parsing ----------
+  // Answers are separated by spaces, commas, semicolons or new lines.
+  // Multi-word answers go in double quotes: "ICE CREAM" -> (3,5). Hyphens kept: SELF-RAISING -> (4-7).
+  // A line with "=" is one answer plus its clue:  "ICE CREAM" = Cold dessert (quotes optional there).
+  function parse(text) {
+    const words = [], errors = [], seen = new Set();
+    const add = (rawIn, clue) => {
+      const raw = rawIn.trim().replace(/\s+/g, ' ');
+      if (!raw) return;
+      const norm = raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+      let letters = '', cur = 0;
+      const segs = [], seps = [], breaks = [];
+      for (const ch of norm) {
+        if (ch >= 'A' && ch <= 'Z') { letters += ch; cur++; }
+        else if ((ch === ' ' || ch === '-') && cur) {
+          segs.push(cur); seps.push(ch === ' ' ? ',' : '-');
+          breaks.push({ at: letters.length - 1, t: ch === ' ' ? 's' : 'h' });
+          cur = 0;
+        }
+      }
+      if (cur) segs.push(cur);
+      seps.length = Math.max(0, segs.length - 1);
+      breaks.length = Math.max(0, segs.length - 1);
+      if (letters.length < 2) { errors.push(`“${raw}” is too short (answers need at least 2 letters)`); return; }
+      if (seen.has(letters)) { errors.push(`“${raw}” appears more than once, so it was only used once`); return; }
+      seen.add(letters);
+      const enumeration = segs.map((n, i) => n + (seps[i] || '')).join('');
+      const multi = segs.length > 1, spaced = breaks.some(b => b.t === 's');
+      const up = raw.toUpperCase();
+      words.push({ id: words.length, raw: up, display: spaced ? `“${up}”` : up, letters, enumeration, breaks, multi, clue: (clue || '').trim() });
+    };
+    for (const line of String(text).split(/\r?\n/)) {
+      const eq = line.indexOf('=');
+      if (eq >= 0) {
+        add(line.slice(0, eq).trim().replace(/^["“]|["”]$/g, ''), line.slice(eq + 1));
+        continue;
+      }
+      const re = /"([^"]*)"|“([^”]*)”|([^\s,;"“”]+)/g;
+      let m;
+      while ((m = re.exec(line))) add(m[1] ?? m[2] ?? m[3], '');
+    }
+    return { words, errors };
+  }
+  // writes the list back out one answer per line, with " = clue" where there is one
+  function serialise(words) {
+    return words.map(w => (w.breaks.some(b => b.t === 's') ? `"${w.raw}"` : w.raw) + (w.clue ? ' = ' + w.clue : '')).join('\n');
+  }
+
+  // ---------- symmetry ----------
+  const MODES = { none: ['i'], rot: ['i', 'r'], lr: ['i', 'm'], tb: ['i', 't'], both: ['i', 'm', 't', 'r'] };
+  const MODE_NAMES = { none: 'no symmetry', rot: 'rotational symmetry', lr: 'mirror symmetry (left–right)', tb: 'mirror symmetry (top–bottom)', both: 'mirror symmetry in both planes' };
+  function tf(s, t, N) {
+    let { r, c, d, L } = s;
+    if (t === 'm' || t === 'r') c = d === 0 ? N - c - L : N - 1 - c;
+    if (t === 't' || t === 'r') r = d === 0 ? N - 1 - r : N - r - L;
+    return { r, c, d, L };
+  }
+  function orbit(s, tfs, N) {
+    const out = [], keys = new Set();
+    for (const t of tfs) {
+      const o = tf(s, t, N), k = o.r + ',' + o.c + ',' + o.d;
+      if (!keys.has(k)) { keys.add(k); out.push(o); }
+    }
+    return out;
+  }
+
+  // ---------- grid state ----------
+  function mk(N) { return { N, g: new Array(N * N).fill(null), h: new Uint8Array(N * N), v: new Uint8Array(N * N), pl: [] }; }
+  // returns number of crossings, or -1 if it does not fit
+  function canPlace(st, w, r, c, d) {
+    const N = st.N, L = w.length, dr = d, dc = 1 - d;
+    const er = r + dr * (L - 1), ec = c + dc * (L - 1);
+    if (r < 0 || c < 0 || er >= N || ec >= N) return -1;
+    const br = r - dr, bc = c - dc;
+    if (br >= 0 && bc >= 0 && st.g[br * N + bc]) return -1;
+    const ar = er + dr, ac = ec + dc;
+    if (ar < N && ac < N && st.g[ar * N + ac]) return -1;
+    let x = 0;
+    for (let i = 0; i < L; i++) {
+      const rr = r + dr * i, cc = c + dc * i, k = rr * N + cc, ch = st.g[k];
+      if (ch) {
+        if (ch !== w[i] || (d ? st.v[k] : st.h[k])) return -1;
+        x++;
+      } else if (d === 0) {
+        if ((rr > 0 && st.g[k - N]) || (rr < N - 1 && st.g[k + N])) return -1;
+      } else {
+        if ((cc > 0 && st.g[k - 1]) || (cc < N - 1 && st.g[k + 1])) return -1;
+      }
+    }
+    return x === L ? -1 : x;
+  }
+  function place(st, word, r, c, d) {
+    const N = st.N, w = word.letters, nw = [];
+    for (let i = 0; i < w.length; i++) {
+      const k = (r + d * i) * N + c + (1 - d) * i;
+      if (!st.g[k]) { st.g[k] = w[i]; nw.push(k); }
+      if (d) st.v[k] = 1; else st.h[k] = 1;
+    }
+    st.pl.push({ id: word.id, r, c, d, L: w.length, nw });
+  }
+  function unplace(st) {
+    const p = st.pl.pop(), N = st.N;
+    for (let i = 0; i < p.L; i++) {
+      const k = (p.r + p.d * i) * N + p.c + (1 - p.d) * i;
+      if (p.d) st.v[k] = 0; else st.h[k] = 0;
+    }
+    for (const k of p.nw) st.g[k] = null;
+  }
+  function shuffle(a, rnd) { for (let i = a.length - 1; i > 0; i--) { const j = (rnd() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+  // ---------- one randomised build ----------
+  function attempt(words, N, mode, rnd, budget = 250) {
+    const st = mk(N), tfs = MODES[mode], sym = tfs.length > 1, ctr = (N - 1) / 2;
+    const rem = new Set(words.filter(w => w.letters.length <= N).map(w => w.id));
+    const noise = 2 + rnd() * 6, selfBonus = rnd() < 0.5 ? N * 0.35 : 0;
+
+    function fillOrbit(slot) {
+      const others = orbit(slot, tfs, N).slice(1);
+      const go = j => {
+        if (j === others.length) return true;
+        const s = others[j];
+        const ids = shuffle([...rem].filter(id => words[id].letters.length === s.L), rnd);
+        for (const id of ids) {
+          if (canPlace(st, words[id].letters, s.r, s.c, s.d) < 0) continue;
+          place(st, words[id], s.r, s.c, s.d); rem.delete(id);
+          if (go(j + 1)) return true;
+          unplace(st); rem.add(id);
+        }
+        return false;
+      };
+      return go(0);
+    }
+    function tryPlace(id, r, c, d) {
+      const before = st.pl.length;
+      place(st, words[id], r, c, d); rem.delete(id);
+      if (!sym || fillOrbit({ r, c, d, L: words[id].letters.length })) return true;
+      while (st.pl.length > before) { const p = st.pl[st.pl.length - 1]; unplace(st); rem.add(p.id); }
+      return false;
+    }
+
+    // first answer: one of the longest, near the centre (self-symmetric slots favoured)
+    const pool = shuffle([...rem].sort((a, b) => words[b].letters.length - words[a].letters.length).slice(0, 4), rnd);
+    let started = false;
+    for (const id of pool) {
+      const L = words[id].letters.length, slots = [];
+      for (let d = 0; d < 2; d++) for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+        if ((d ? r : c) + L > N) continue;
+        const mr = r + d * (L - 1) / 2, mc = c + (1 - d) * (L - 1) / 2;
+        const self = sym && orbit({ r, c, d, L }, tfs, N).length === 1;
+        slots.push({ r, c, d, s: -Math.hypot(mr - ctr, mc - ctr) + rnd() * N * 0.3 + (self ? selfBonus : 0) });
+      }
+      slots.sort((a, b) => b.s - a.s);
+      for (const s of slots.slice(0, 30)) {
+        if (canPlace(st, words[id].letters, s.r, s.c, s.d) >= 0 && tryPlace(id, s.r, s.c, s.d)) { started = true; break; }
+      }
+      if (started) break;
+    }
+
+    let best = evaluate(st, words), nodes = 0;
+    const B = sym ? 3 : 2;
+    const collect = () => {
+      const byLetter = {};
+      for (let k = 0; k < N * N; k++) if (st.g[k] && !(st.h[k] && st.v[k])) (byLetter[st.g[k]] ||= []).push(k);
+      const cands = [], seen = new Set();
+      for (const id of rem) {
+        const w = words[id].letters, L = w.length;
+        for (let i = 0; i < L; i++) {
+          const cells = byLetter[w[i]];
+          if (!cells) continue;
+          for (const k of cells) {
+            const row = (k / N) | 0, col = k % N;
+            for (let d = 0; d < 2; d++) {
+              if (d ? st.v[k] : st.h[k]) continue;
+              const r = row - d * i, c = col - (1 - d) * i, key = id + ':' + r + ':' + c + ':' + d;
+              if (seen.has(key)) continue;
+              seen.add(key);
+              const x = canPlace(st, w, r, c, d);
+              if (x < 1) continue;
+              const mr = r + d * (L - 1) / 2, mc = c + (1 - d) * (L - 1) / 2;
+              const self = sym && orbit({ r, c, d, L }, tfs, N).length === 1;
+              cands.push({ id, r, c, d, s: x * 10 + L * 0.7 + (self ? 6 : 0) + rnd() * noise - Math.hypot(mr - ctr, mc - ctr) * 0.35 });
+            }
+          }
+        }
+      }
+      return cands.sort((a, b) => b.s - a.s);
+    };
+    const dfs = () => {
+      if (!rem.size) return true;
+      if (nodes > budget) return false;
+      let tried = 0;
+      for (const cd of collect()) {
+        if (tried >= B || nodes > budget) break;
+        const before = st.pl.length;
+        if (!tryPlace(cd.id, cd.r, cd.c, cd.d)) continue;
+        nodes++; tried++;
+        if (st.pl.length > best.placed) best = evaluate(st, words);
+        if (dfs()) return true;
+        while (st.pl.length > before) { const p = st.pl[st.pl.length - 1]; unplace(st); rem.add(p.id); }
+      }
+      return false;
+    };
+    if (started) dfs();
+    if (!rem.size) return evaluate(st, words);
+    return best;
+  }
+
+  function evaluate(st, words) {
+    const N = st.N;
+    let crossings = 0, white = 0, first = -1, r0 = N, r1 = -1, c0 = N, c1 = -1;
+    for (let k = 0; k < N * N; k++) if (st.g[k]) {
+      white++; if (first < 0) first = k;
+      if (st.h[k] && st.v[k]) crossings++;
+      const r = (k / N) | 0, c = k % N;
+      r0 = Math.min(r0, r); r1 = Math.max(r1, r); c0 = Math.min(c0, c); c1 = Math.max(c1, c);
+    }
+    let reach = 0;
+    if (first >= 0) {
+      const seen = new Uint8Array(N * N), q = [first]; seen[first] = 1;
+      while (q.length) {
+        const k = q.pop(); reach++;
+        const r = (k / N) | 0, c = k % N;
+        for (const [nr, nc] of [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]]) {
+          if (nr < 0 || nc < 0 || nr >= N || nc >= N) continue;
+          const j = nr * N + nc;
+          if (st.g[j] && !seen[j]) { seen[j] = 1; q.push(j); }
+        }
+      }
+    }
+    const placed = st.pl.length;
+    return {
+      N, placed, total: words.length, crossings, white, connected: white > 0 && reach === white,
+      complete: placed === words.length && reach === white,
+      area: (r1 - r0 + 1) * (c1 - c0 + 1),
+      pl: st.pl.map(p => ({ id: p.id, r: p.r, c: p.c, d: p.d, L: p.L })),
+    };
+  }
+  function better(a, b) {
+    if (!b) return true;
+    if (a.complete !== b.complete) return a.complete;
+    if (a.connected !== b.connected) return a.connected;
+    if (a.placed !== b.placed) return a.placed > b.placed;
+    if (a.crossings !== b.crossings) return a.crossings > b.crossings;
+    return a.area < b.area;
+  }
+
+  // ---------- search driver ----------
+  async function generate(words, opts, onProgress) {
+    const { mode, size } = opts, sym = mode !== 'none';
+    const rnd = Math.random;
+    if (!words.length) return null;
+    const maxLen = Math.max(...words.map(w => w.letters.length));
+    const total = words.reduce((s, w) => s + w.letters.length, 0);
+    let sizes;
+    if (size) sizes = [size];
+    else {
+      let n = Math.max(maxLen, Math.ceil(Math.sqrt(total * 1.5)), 5);
+      if (sym && n % 2 === 0) n++;
+      sizes = [];
+      for (; n <= 31 && sizes.length < 9; n += sym ? 2 : 1) sizes.push(n);
+    }
+    let best = null;
+    for (const N of sizes) {
+      if (opts.cancelled && opts.cancelled()) break;
+      const budget = size ? 3500 : sym ? 900 : 500;
+      const t0 = performance.now();
+      let bestN = null, lastYield = t0, tries = 0;
+      while (performance.now() - t0 < budget) {
+        const res = attempt(words, N, mode, rnd); tries++;
+        if (better(res, bestN)) bestN = res;
+        if (performance.now() - lastYield > 40) {
+          onProgress && onProgress(N, bestN, tries);
+          await new Promise(r => setTimeout(r, 0));
+          lastYield = performance.now();
+        }
+      }
+      if (better(bestN, best)) best = bestN;
+      if (best && best.complete) break;
+    }
+    return best;
+  }
+
+  // ---------- final grid ----------
+  function finalize(res, words, opts) {
+    const { mode, size } = opts;
+    let N = res.N, pl = res.pl.map(p => ({ ...p }));
+    let S = N, offR = 0, offC = 0;
+    if (!size && pl.length) {
+      const rowsSym = ['rot', 'tb', 'both'].includes(mode), colsSym = ['rot', 'lr', 'both'].includes(mode);
+      let r0 = N, r1 = -1, c0 = N, c1 = -1;
+      for (const p of pl) {
+        r0 = Math.min(r0, p.r); c0 = Math.min(c0, p.c);
+        r1 = Math.max(r1, p.r + p.d * (p.L - 1)); c1 = Math.max(c1, p.c + (1 - p.d) * (p.L - 1));
+      }
+      let t = r0, b = N - 1 - r1, l = c0, rr = N - 1 - c1;
+      if (rowsSym) t = b = Math.min(t, b);
+      if (colsSym) l = rr = Math.min(l, rr);
+      const h = N - t - b, w = N - l - rr;
+      S = Math.max(h, w);
+      while ((rowsSym && (S - h) % 2) || (colsSym && (S - w) % 2)) S++;
+      offR = -t + Math.floor((S - h) / 2); offC = -l + Math.floor((S - w) / 2);
+      for (const p of pl) { p.r += offR; p.c += offC; }
+    }
+    return build(words, S, pl, mode);
+  }
+
+  // turns a size + placements into the drawable model (numbers, entries, checks)
+  function build(words, S, pl, mode) {
+    const cells = new Array(S * S).fill(null), cover = new Uint8Array(S * S);
+    for (const p of pl) {
+      const w = words[p.id].letters;
+      for (let i = 0; i < p.L; i++) { const k = (p.r + p.d * i) * S + p.c + (1 - p.d) * i; cells[k] = w[i]; cover[k] |= p.d ? 2 : 1; }
+    }
+    const W = (r, c) => r >= 0 && c >= 0 && r < S && c < S && !!cells[r * S + c];
+    // standard numbering, row by row
+    const nums = new Array(S * S).fill(0);
+    let n = 0;
+    for (let r = 0; r < S; r++) for (let c = 0; c < S; c++) {
+      if (!W(r, c)) continue;
+      const a = !W(r, c - 1) && W(r, c + 1), dn = !W(r - 1, c) && W(r + 1, c);
+      if (a || dn) nums[r * S + c] = ++n;
+    }
+    const entries = pl.map(p => ({ num: nums[p.r * S + p.c], d: p.d, r: p.r, c: p.c, L: p.L, word: words[p.id] }))
+      .sort((a, b) => a.d - b.d || a.num - b.num);
+    // sanity: every light in the grid must be one of the answers
+    const starts = new Set(entries.map(e => e.r + ',' + e.c + ',' + e.d));
+    let stray = 0, crossings = 0, white = 0, first = -1;
+    for (let r = 0; r < S; r++) for (let c = 0; c < S; c++) {
+      if (W(r, c) && !W(r, c - 1) && W(r, c + 1) && !starts.has(r + ',' + c + ',0')) stray++;
+      if (W(r, c) && !W(r - 1, c) && W(r + 1, c) && !starts.has(r + ',' + c + ',1')) stray++;
+    }
+    for (let k = 0; k < S * S; k++) if (cells[k]) { white++; if (first < 0) first = k; if (cover[k] === 3) crossings++; }
+    let reach = 0;
+    if (first >= 0) {
+      const seen = new Uint8Array(S * S), q = [first]; seen[first] = 1;
+      while (q.length) {
+        const k = q.pop(); reach++;
+        const r = (k / S) | 0, c = k % S;
+        for (const [nr, nc] of [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]]) {
+          if (!W(nr, nc)) continue;
+          const j = nr * S + nc;
+          if (!seen[j]) { seen[j] = 1; q.push(j); }
+        }
+      }
+    }
+    const placedIds = new Set(pl.map(p => p.id));
+    return {
+      S, cells, nums, entries, mode, stray, crossings,
+      connected: white > 0 && reach === white,
+      unplaced: words.filter(w => !placedIds.has(w.id)),
+    };
+  }
+
+  // rebuilds a saved layout ({S, pl:[{k: letters, r, c, d}]}) against the current answer list
+  function restore(words, layout, mode) {
+    const S = layout && Number.isInteger(layout.S) && layout.S > 1 && layout.S <= 40 ? layout.S : 0;
+    if (!S) return null;
+    const byK = new Map(words.map(w => [w.letters, w])), used = new Set(), pl = [];
+    for (const p of Array.isArray(layout.pl) ? layout.pl : []) {
+      const w = p && byK.get(p.k);
+      if (!w || used.has(w.id)) continue;
+      const r = p.r | 0, c = p.c | 0, d = p.d ? 1 : 0, L = w.letters.length;
+      if (r < 0 || c < 0 || (d ? r + L > S || c >= S : c + L > S || r >= S)) continue;
+      used.add(w.id); pl.push({ id: w.id, r, c, d, L });
+    }
+    return build(words, S, pl, mode);
+  }
+  function layoutOf(model) {
+    return { S: model.S, pl: model.entries.map(e => ({ k: e.word.letters, r: e.r, c: e.c, d: e.d })) };
+  }
+
+  // checks the black/white pattern really is symmetric
+  function isSymmetric(model) {
+    const { S, cells, mode } = model;
+    const ok = (f) => { for (let r = 0; r < S; r++) for (let c = 0; c < S; c++) { const [a, b] = f(r, c); if (!!cells[r * S + c] !== !!cells[a * S + b]) return false; } return true; };
+    const m = (r, c) => [r, S - 1 - c], t = (r, c) => [S - 1 - r, c], ro = (r, c) => [S - 1 - r, S - 1 - c];
+    return { none: true, lr: ok(m), tb: ok(t), rot: ok(ro), both: ok(m) && ok(t) }[mode];
+  }
+
+  // a heads-up when the answer lengths cannot pair up for rotational symmetry
+  function symmetryHint(words, mode) {
+    if (mode !== 'rot') return '';
+    const count = {};
+    for (const w of words) count[w.letters.length] = (count[w.letters.length] || 0) + 1;
+    const odd = Object.keys(count).filter(L => count[L] % 2).map(Number);
+    const bad = odd.filter(L => L % 2 === 0);
+    if (odd.length > 2 || bad.length) {
+      return `Rotational symmetry pairs each answer with another of the same length; only up to two odd-length answers can sit alone through the centre. Unpaired lengths: ${odd.join(', ')}.`;
+    }
+    return '';
+  }
+
+  return { parse, serialise, generate, finalize, restore, layoutOf, isSymmetric, symmetryHint, MODE_NAMES };
+})();
+if (typeof module !== 'undefined') module.exports = CW;
+
+</script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const SAMPLE = `"BANK HOLIDAY" = Rely on vacation for this day off
+"CUP OF TEA" = Trophy of evening meal is just what one likes
+SELF-RAISING = Sailing serf adrift in kind of flour
+QUEUE = Line formed by a letter, we hear
+SCONE = Son with ice-cream holder gets cream tea item
+BISCUIT = Something to dunk: two-way suit taking clubs
+DRIZZLE = Daughter's charm with the French makes light rain
+PUDDING = Northern Irish party returns to ring for afters
+CRUMPET = Cold drink, darling, for a teatime treat
+BROLLY = Bishop's roll with an unknown keeps the rain off
+KETTLE = Settle, swapping son for king, it's always being put on
+MARMITE = Spoil a tiny creature you'll love or hate
+JUMPER = Pullover that clears fences
+TRIFLE = Pudding of little consequence
+CRICKET = Game insect
+PUB = Local found in republic
+JAM = Preserve a hold-up
+"FISH SUPPER" = Angle for a late meal, a chippy tea in Scotland`;
+
+// symmetry icons: tiny 3x3 patterns
+const ico = cells => `<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect x=".5" y=".5" width="29" height="29" fill="#fff" stroke="currentColor"/>${cells.map(([r, c]) => `<rect x="${c * 10}" y="${r * 10}" width="10" height="10" fill="#111"/>`).join('')}</svg>`;
+const MODES = [
+  ['none', 'None', 'Answers placed freely', []],
+  ['rot', 'Rotational', 'UK standard: same when turned 180°', [[0, 0], [2, 2]]],
+  ['lr', 'One plane, left–right', 'Mirror about the vertical centre line', [[0, 0], [0, 2]]],
+  ['tb', 'One plane, top–bottom', 'Mirror about the horizontal centre line', [[0, 0], [2, 0]]],
+  ['both', 'Two planes', 'Mirror both ways (the strictest)', [[0, 0], [0, 2], [2, 0], [2, 2]]],
+];
+$('#modes').innerHTML = MODES.map(([v, t, s, c]) => `<label class="opt"><input type="radio" name="mode" value="${v}"><span>${t}<small>${s}</small></span>${ico(c)}</label>`).join('');
+$('#size').innerHTML = '<option value="0">Auto (smallest that fits)</option>' + [9, 11, 13, 15, 17, 19, 21, 23, 25].map(n => `<option value="${n}">${n} × ${n}${n === 15 ? ' (UK standard)' : ''}</option>`).join('');
+
+// remembered inputs
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem('cwgm-v1') || '{}'); } catch (e) {}
+$('#words').value = saved.text ?? SAMPLE;
+(document.querySelector(`input[name=mode][value="${saved.mode || 'none'}"]`) || document.querySelector('input[name=mode]')).checked = true;
+$('#size').value = String(saved.size || 0);
+$('#bars').checked = !!saved.bars;
+const opts = () => ({ mode: document.querySelector('input[name=mode]:checked').value, size: +$('#size').value });
+let model = null, cur = { id: null, src: null };
+$('#pname').value = saved.name || '';
+const remember = () => { try { localStorage.setItem('cwgm-v1', JSON.stringify({ text: $('#words').value, ...opts(), bars: $('#bars').checked, name: $('#pname').value, cur, layout: model ? CW.layoutOf(model) : null })); } catch (e) {} };
+
+function preview() {
+  const { words, errors } = CW.parse($('#words').value);
+  const letters = words.reduce((s, w) => s + w.letters.length, 0);
+  const withClue = words.filter(w => w.clue).length;
+  $('#count').textContent = words.length ? `${words.length} answer${words.length > 1 ? 's' : ''} · ${letters} letters · ${withClue ? withClue + ' with clues' : 'no clues yet'}` : 'No answers yet';
+  $('#chips').innerHTML = words.map(w => `<span class="chip"><b>${esc(w.display)}</b> <i>(${w.enumeration})</i></span>`).join('');
+  $('#perr').innerHTML = errors.length ? `<p class="err">${errors.map(esc).join('<br>')}</p>` : '';
+  const { mode, size } = opts();
+  const long = size ? words.filter(w => w.letters.length > size) : [];
+  let hint = CW.symmetryHint(words, mode);
+  if (mode === 'both') hint = 'Two-plane symmetry needs answers in matching-length groups of four (or pairs through the centre lines), so with most word lists some answers won’t fit.';
+  if (long.length) hint = (hint ? hint + ' ' : '') + `Too long for ${size} × ${size}: ${long.map(w => w.display).join(', ')}.`;
+  $('#shint').innerHTML = hint ? `<p class="err">${esc(hint)}</p>` : '';
+  return words;
+}
+
+// ---------- drawing ----------
+const C = 32, P = 2;
+function gridSVG(m, { filled, bars }) {
+  const S = m.S, W = S * C + P * 2;
+  let o = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${W}" width="${W}" height="${W}" font-family="Helvetica, Arial, sans-serif"><rect width="${W}" height="${W}" fill="#111"/>`;
+  for (let r = 0; r < S; r++) for (let c = 0; c < S; c++) {
+    const k = r * S + c;
+    if (!m.cells[k]) continue;
+    const x = c * C + P, y = r * C + P;
+    o += `<rect x="${x}" y="${y}" width="${C}" height="${C}" fill="#fff" stroke="#111" stroke-width="1.2"/>`;
+    if (m.nums[k]) o += `<text x="${x + 2.5}" y="${y + 10}" font-size="9.5" fill="#111">${m.nums[k]}</text>`;
+    if (filled) o += `<text x="${x + C / 2}" y="${y + C / 2 + 7.5}" font-size="19" font-weight="600" text-anchor="middle" fill="#111">${m.cells[k]}</text>`;
+  }
+  if (bars) for (const e of m.entries) for (const b of e.word.breaks) {
+    const r = e.r + e.d * b.at, c = e.c + (1 - e.d) * b.at;
+    const x = c * C + P, y = r * C + P, len = b.t === 's' ? C : C * 0.42, off = (C - len) / 2;
+    o += e.d === 0
+      ? `<line x1="${x + C}" y1="${y + off}" x2="${x + C}" y2="${y + off + len}" stroke="#111" stroke-width="4"/>`
+      : `<line x1="${x + off}" y1="${y + C}" x2="${x + off + len}" y2="${y + C}" stroke="#111" stroke-width="4"/>`;
+  }
+  return o + `<rect x="${P / 2}" y="${P / 2}" width="${W - P}" height="${W - P}" fill="none" stroke="#111" stroke-width="${P}"/></svg>`;
+}
+// whole sheet for SVG/PNG export: grid on the left, Across and Down lists on the right
+function wrapText(text, max) {
+  const lines = [];
+  let cur = '';
+  for (const w of String(text).split(' ')) {
+    if (cur && (cur + ' ' + w).length > max) { lines.push(cur); cur = w; }
+    else cur = cur ? cur + ' ' + w : w;
+  }
+  if (cur) lines.push(cur);
+  return lines.length ? lines : [''];
+}
+function sheetSVG(m, { filled, bars }) {
+  const G = m.S * C + P * 2, pad = 20, gap = 30, colW = 300, lh = 21, head = 30;
+  const inner = gridSVG(m, { filled, bars }).replace('<svg ', `<svg x="${pad}" y="${pad}" `);
+  const cols = [0, 1].map((d, ci) => {
+    const x = pad + G + gap + ci * colW;
+    let y = pad, o = `<text x="${x}" y="${y + 16}" font-size="16" font-weight="700" fill="#111">${d ? 'Down' : 'Across'}</text>`;
+    y += head;
+    for (const e of m.entries.filter(en => en.d === d)) {
+      // solution shows the answer; puzzle shows the clue when there is one, otherwise a line to write it on
+      const txt = filled ? e.word.display : e.word.clue;
+      const lines = txt ? wrapText(txt, filled ? 22 : 31) : [''];
+      o += `<text x="${x + 20}" y="${y + 14}" font-size="13" font-weight="700" text-anchor="end" fill="#111">${e.num}</text>`;
+      lines.forEach((ln, i) => {
+        if (ln) o += `<text x="${x + 28}" y="${y + 14 + i * lh}" font-size="13" ${filled ? 'font-weight="600"' : ''} fill="#111">${esc(ln)}</text>`;
+      });
+      if (!txt) o += `<line x1="${x + 28}" y1="${y + 16}" x2="${x + colW - 62}" y2="${y + 16}" stroke="#888" stroke-dasharray="1.5 3"/>`;
+      o += `<text x="${x + colW - 14}" y="${y + 14 + (lines.length - 1) * lh}" font-size="13" text-anchor="end" fill="#555">(${e.word.enumeration})</text>`;
+      y += lines.length * lh + 2;
+    }
+    return { o, h: y - pad };
+  });
+  const Wt = pad + G + gap + colW * 2 + pad, Ht = pad + Math.max(G, cols[0].h, cols[1].h) + pad;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${Wt} ${Ht}" width="${Wt}" height="${Ht}" font-family="Helvetica, Arial, sans-serif"><rect width="${Wt}" height="${Ht}" fill="#fff"/>${inner}${cols[0].o}${cols[1].o}</svg>`;
+}
+function listHTML(m, solution) {
+  return [0, 1].map(d => {
+    const es = m.entries.filter(e => e.d === d);
+    return `<div><h3>${d ? 'Down' : 'Across'}</h3><ol>${es.map(e => `<li><span class="n">${e.num}</span>${solution ? `<span class="ans">${esc(e.word.display)}</span>` : `<input class="clin" data-k="${e.word.letters}" value="${esc(e.word.clue)}" placeholder="Add clue" aria-label="Clue for ${e.num} ${d ? 'down' : 'across'}" enterkeyhint="next">`}<span class="en">(${e.word.enumeration})</span></li>`).join('') || '<li>—</li>'}</ol></div>`;
+  }).join('');
+}
+
+function draw() {
+  if (!model) return;
+  $('#pgrid').innerHTML = gridSVG(model, { filled: false, bars: $('#bars').checked });
+  $('#sgrid').innerHTML = gridSVG(model, { filled: true, bars: true });
+  $('#plist').innerHTML = listHTML(model, false);
+  $('#slist').innerHTML = listHTML(model, true);
+}
+
+// ---------- generate ----------
+function showResult(o) {
+  const total = model.entries.length + model.unplaced.length;
+  const placed = total - model.unplaced.length;
+  const symOk = CW.isSymmetric(model);
+  $('#status').innerHTML = `<b>${placed} of ${total}</b> answers placed · ${model.S} × ${model.S} · ${esc(CW.MODE_NAMES[o.mode])}${o.mode !== 'none' && symOk ? ' ✓' : ''} · ${model.crossings} crossing${model.crossings === 1 ? '' : 's'}`;
+  $('#pmeta').textContent = `${model.S} × ${model.S}`;
+  let w = '';
+  if (model.unplaced.length) {
+    w = `<div class="warn"><b>${model.unplaced.length === 1 ? 'This answer' : 'These answers'} didn’t fit</b> and ${model.unplaced.length === 1 ? 'is' : 'are'} left out of the grid:<ul>${model.unplaced.map(x => `<li>${esc(x.display)} (${x.enumeration})</li>`).join('')}</ul><p class="help" style="color:inherit">Try another layout, a bigger grid, a looser symmetry, or swap in answers that share more letters${o.mode === 'none' ? '' : ' and come in matching lengths'}.</p></div>`;
+  }
+  if (!model.connected) w += '<div class="warn">The grid isn’t fully joined up — some answers form a separate island. Try another layout.</div>';
+  $('#warn').innerHTML = w;
+  draw();
+  $('#again').hidden = false;
+}
+
+let running = false;
+async function run() {
+  if (running) return;
+  const words = preview();
+  remember();
+  if (!words.length) { $('#status').textContent = 'Add some answers first.'; return; }
+  running = true; $('#gen').disabled = $('#again').disabled = true;
+  const o = opts(), total = words.length;
+  $('#status').textContent = 'Building grid…';
+  try {
+    const res = await CW.generate(words, o, (N, best) => {
+      $('#status').textContent = `Trying ${N} × ${N}… best so far ${best ? best.placed : 0} of ${total} answers`;
+    });
+    model = CW.finalize(res, words, o);
+    showResult(o);
+    remember();
+  } catch (e) {
+    $('#status').textContent = 'Something went wrong building the grid: ' + e.message;
+  }
+  running = false; $('#gen').disabled = $('#again').disabled = false;
+}
+$('#ctl').addEventListener('submit', e => { e.preventDefault(); run(); });
+$('#again').addEventListener('click', run);
+$('#words').addEventListener('input', () => {
+  const words = preview(); remember();
+  if (!model) return;
+  const byL = new Map(words.map(w => [w.letters, w.clue]));
+  for (const e of model.entries) if (byL.has(e.word.letters)) e.word.clue = byL.get(e.word.letters);
+  $('#plist').innerHTML = listHTML(model, false);
+});
+$('#plist').addEventListener('input', e => {
+  const inp = e.target.closest('.clin');
+  if (!inp || !model) return;
+  const k = inp.dataset.k, v = inp.value.replace(/\s+/g, ' ').trim();
+  for (const en of model.entries) if (en.word.letters === k) en.word.clue = v;
+  const { words } = CW.parse($('#words').value);
+  const w = words.find(x => x.letters === k);
+  if (w) { w.clue = v; $('#words').value = CW.serialise(words); }
+  preview(); remember();
+});
+$('#plist').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || !e.target.matches('.clin')) return;
+  e.preventDefault();
+  const all = [...document.querySelectorAll('#plist .clin')], i = all.indexOf(e.target);
+  (all[i + 1] || e.target).focus();
+});
+$('#ctl').addEventListener('change', () => { preview(); remember(); });
+$('#bars').addEventListener('change', () => { remember(); draw(); });
+
+// ---------- downloads ----------
+let dl = null;
+// outside Claude (e.g. GitHub Pages) a normal browser download does the job
+const browserDl = {
+  save: async ({ filename, data }) => {
+    const types = { svg: 'image/svg+xml', png: 'image/png', html: 'text/html', json: 'application/json' };
+    const blob = data instanceof Blob ? data : new Blob([data], { type: types[filename.split('.').pop()] || 'application/octet-stream' });
+    const url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    return { status: 'saved' };
+  },
+};
+(async () => {
+  try { if (window.claude && window.claude.use) dl = await window.claude.use('downloads'); } catch (e) {}
+  if (!dl && !window.claude) dl = browserDl;
+  document.body.classList.toggle('can-dl', !!dl);
+})();
+function printable(m, bars) {
+  const css = `body{font:11pt/1.45 Helvetica,Arial,sans-serif;color:#111;margin:0}@page{size:A4;margin:14mm}.pg{page-break-after:always}.pg:last-child{page-break-after:auto}h1{font-size:18pt;margin:0 0 4mm}svg{width:150mm;height:auto;display:block;margin:0 auto 6mm}.cols{display:flex;gap:10mm}.cols>div{flex:1}h3{margin:0 0 2mm;font-size:12pt}ol{list-style:none;margin:0;padding:0}li{display:flex;gap:2mm;margin:0 0 1.6mm}.n{font-weight:bold;min-width:7mm;text-align:right}.cl{flex:1;border-bottom:1px dotted #777}.ans{flex:1;font-weight:bold}.ct{flex:1}.en{color:#555}`;
+  const lists = sol => `<div class="cols">${[0, 1].map(d => `<div><h3>${d ? 'Down' : 'Across'}</h3><ol>${m.entries.filter(e => e.d === d).map(e => `<li><span class="n">${e.num}</span>${sol ? `<span class="ans">${esc(e.word.display)}</span>` : e.word.clue ? `<span class="ct">${esc(e.word.clue)}</span>` : '<span class="cl"></span>'}<span class="en">(${e.word.enumeration})</span></li>`).join('')}</ol></div>`).join('')}</div>`;
+  return `<!DOCTYPE html><html lang="en-GB"><head><meta charset="utf-8"><title>Crossword</title><style>${css}</style></head><body><div class="pg"><h1>Crossword</h1>${gridSVG(m, { filled: false, bars })}${lists(false)}</div><div class="pg"><h1>Solution</h1>${gridSVG(m, { filled: true, bars: true })}${lists(true)}</div></body></html>`;
+}
+async function png(svg) {
+  const img = new Image();
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  await img.decode();
+  const k = 3, cv = document.createElement('canvas');
+  cv.width = img.naturalWidth * k; cv.height = img.naturalHeight * k;
+  const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+  g.drawImage(img, 0, 0, cv.width, cv.height);
+  return new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error('PNG failed')), 'image/png'));
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-dl]');
+  if (!b || !model || !dl) return;
+  const kind = b.dataset.dl, bars = $('#bars').checked;
+  const p = sheetSVG(model, { filled: false, bars }), s = sheetSVG(model, { filled: true, bars: true });
+  $('#dlnote').textContent = '';
+  try {
+    const file =
+      kind === 'p-svg' ? { filename: 'crossword-puzzle.svg', data: p } :
+      kind === 's-svg' ? { filename: 'crossword-solution.svg', data: s } :
+      kind === 'p-png' ? { filename: 'crossword-puzzle.png', data: await png(p) } :
+      kind === 's-png' ? { filename: 'crossword-solution.png', data: await png(s) } :
+      { filename: 'crossword-printable.html', data: printable(model, bars) };
+    await dl.save(file);
+  } catch (err) {
+    const code = err && err.code;
+    if (code === 'declined') return;
+    $('#dlnote').textContent = code === 'host_unavailable' ? 'This app can’t save files — open the page in a browser or on a computer to download.' : 'The download didn’t go through' + (err && err.message ? ': ' + err.message : '.');
+  }
+});
+
+// ---------- saving ----------
+let db = null, uid = null, cloudItems = [], localItems = [];
+try { localItems = JSON.parse(localStorage.getItem('cwgm-saves') || '[]'); if (!Array.isArray(localItems)) localItems = []; } catch (e) { localItems = []; }
+const storeLocal = () => { try { localStorage.setItem('cwgm-saves', JSON.stringify(localItems)); return true; } catch (e) { return false; } };
+const note = t => { $('#snote').textContent = t; };
+const fmt = ts => ts ? new Date(ts).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+const newId = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+function snapshotData() {
+  const name = $('#pname').value.trim() || 'Untitled crossword';
+  return { v: 1, name, text: $('#words').value, ...opts(), bars: $('#bars').checked, layout: CW.layoutOf(model), count: model.entries.length, savedAt: Date.now() };
+}
+async function save(asNew) {
+  if (!model) { note('Generate a grid first.'); return; }
+  const data = snapshotData(), id = !asNew && cur.id ? cur.id : newId();
+  let src = !asNew && cur.src ? cur.src : (db ? 'cloud' : 'local');
+  $('#save').disabled = $('#saveas').disabled = true;
+  if (src === 'cloud') {
+    if (!db) src = 'local';
+    else try { await db.collection('data/users/' + uid).doc(id).set(data); }
+    catch (e) { src = 'local'; if (e && e.code === 'invalid_argument') db = null; }
+  }
+  $('#save').disabled = $('#saveas').disabled = false;
+  if (src === 'local') {
+    localItems = [{ ...data, id }, ...localItems.filter(x => x.id !== id)];
+    if (!storeLocal()) { note('Couldn’t save: this browser’s storage is full or blocked. Use “Download save file” instead.'); return; }
+  }
+  cur = { id, src }; $('#pname').value = data.name; remember(); renderSaves();
+  note(`Saved “${data.name}” ${src === 'cloud' ? 'to your account.' : 'in this browser.'}`);
+}
+function allSaves() {
+  return [...cloudItems.map(x => ({ ...x, src: 'cloud' })), ...localItems.map(x => ({ ...x, src: 'local' }))].sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
+}
+function renderSaves() {
+  $('#swhere').textContent = db ? 'Saved to your Claude account, so they’re on any device you use.' : 'Saves are kept in this browser. Download a save file to keep a copy or move it to another device.';
+  const items = allSaves();
+  $('#savelist').innerHTML = items.length ? items.map(x => {
+    const key = esc(x.src + ':' + x.id), S = x.layout && x.layout.S;
+    const meta = [S ? `${S} × ${S}` : '', x.count ? `${x.count} answers` : '', fmt(x.savedAt), x.src === 'cloud' ? '' : 'this browser'].filter(Boolean).join(' · ');
+    return `<li class="${x.id === cur.id && x.src === cur.src ? 'on' : ''}"><div><b>${esc(x.name || 'Untitled crossword')}</b><small>${esc(meta)}</small></div><button type="button" data-open="${key}">Open</button><button type="button" class="del" data-del="${key}">Delete</button></li>`;
+  }).join('') : '<li class="empty">Nothing saved yet. Give your crossword a name and press Save.</li>';
+}
+const findSave = key => allSaves().find(x => x.src + ':' + x.id === key);
+function openSave(x, imported) {
+  if (!x || typeof x.text !== 'string') { note('That isn’t a crossword save.'); return; }
+  $('#words').value = x.text;
+  const mode = ['none', 'rot', 'lr', 'tb', 'both'].includes(x.mode) ? x.mode : 'none';
+  document.querySelector(`input[name=mode][value="${mode}"]`).checked = true;
+  $('#size').value = [...$('#size').options].some(o => o.value === String(x.size)) ? String(x.size) : '0';
+  $('#bars').checked = !!x.bars;
+  const name = String(x.name || '').slice(0, 80);
+  $('#pname').value = name;
+  model = CW.restore(preview(), x.layout, mode);
+  cur = imported ? { id: null, src: null } : { id: x.id, src: x.src };
+  if (model) showResult(opts()); else run();
+  remember(); renderSaves();
+  note(imported ? `Opened “${name || 'crossword'}” from the file. Press Save to keep it here.` : `Opened “${name || 'crossword'}”.`);
+}
+$('#save').addEventListener('click', () => save(false));
+$('#saveas').addEventListener('click', () => save(true));
+$('#pname').addEventListener('input', remember);
+$('#savelist').addEventListener('click', async e => {
+  const ob = e.target.closest('[data-open]'), del = e.target.closest('[data-del]');
+  if (ob) { openSave(findSave(ob.dataset.open), false); document.querySelector('.out').scrollIntoView(); }
+  if (!del) return;
+  if (del.dataset.armed !== '1') {
+    del.dataset.armed = '1'; del.textContent = 'Sure?';
+    setTimeout(() => { if (del.isConnected) { del.dataset.armed = ''; del.textContent = 'Delete'; } }, 4000);
+    return;
+  }
+  const x = findSave(del.dataset.del);
+  if (!x) return;
+  if (x.src === 'cloud') {
+    try { await db.collection('data/users/' + uid).doc(x.id).delete(); } catch (err) { note('Couldn’t delete that just now. Try again.'); return; }
+  } else { localItems = localItems.filter(y => y.id !== x.id); storeLocal(); }
+  if (cur.id === x.id && cur.src === x.src) { cur = { id: null, src: null }; remember(); }
+  renderSaves(); note(`Deleted “${x.name || 'Untitled crossword'}”.`);
+});
+$('#export').addEventListener('click', async () => {
+  if (!model || !dl) { note('Generate a grid first.'); return; }
+  const data = snapshotData();
+  const filename = (data.name.replace(/[^A-Za-z0-9 _.-]+/g, '').replace(/\s+/g, ' ').trim() || 'crossword') + '.json';
+  try { await dl.save({ filename, data: JSON.stringify(data, null, 1) }); note('Save file downloaded. Open it here any time with “Open save file”.'); }
+  catch (err) { if (!err || err.code !== 'declined') note('The download didn’t go through.'); }
+});
+$('#import').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  try { openSave(JSON.parse(await f.text()), true); } catch (err) { note('That file couldn’t be read as a crossword save.'); }
+});
+(async () => {
+  try {
+    if (window.claude && window.claude.use) {
+      const [d, u] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+      const id = u ? await u.id() : null;
+      if (d && id) { db = d; uid = id; }
+    }
+  } catch (e) {}
+  renderSaves();
+  if (!db) return;
+  const timer = setTimeout(() => { $('#cnote').textContent = 'Your saved crosswords can’t be reached yet.'; }, 10000);
+  db.collection('data/users/' + uid).onSnapshot(s => {
+    if (!s.metadata.fromCache) { clearTimeout(timer); $('#cnote').textContent = ''; }
+    cloudItems = s.docs.filter(d => d.exists).map(d => ({ ...d.data(), id: d.id }));
+    renderSaves();
+  }, () => { clearTimeout(timer); $('#cnote').textContent = ''; db = null; cloudItems = []; renderSaves(); });
+})();
+
+// ---------- start: reopen the last grid, or build the sample ----------
+const startWords = preview();
+if (saved.layout) { model = CW.restore(startWords, saved.layout, opts().mode); if (saved.cur && saved.cur.id) cur = saved.cur; }
+renderSaves();
+if (model && model.entries.length) showResult(opts()); else { model = null; run(); }
+}
+</script>
+</body>
+</html>
