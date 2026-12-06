@@ -26,9 +26,9 @@ const CW = (() => {
       if (seen.has(letters)) { errors.push(`“${raw}” appears more than once, so it was only used once`); return; }
       seen.add(letters);
       const enumeration = segs.map((n, i) => n + (seps[i] || '')).join('');
-      const multi = segs.length > 1, spaced = breaks.some(b => b.t === 's');
+      const multi = segs.length > 1;
       const up = raw.toUpperCase();
-      words.push({ id: words.length, raw: up, display: spaced ? `“${up}”` : up, letters, enumeration, breaks, multi, clue: (clue || '').trim() });
+      words.push({ id: words.length, raw: up, display: up, letters, enumeration, breaks, multi, clue: (clue || '').trim() });
     };
     for (const line of String(text).split(/\r?\n/)) {
       const eq = line.indexOf('=');
