@@ -43,10 +43,23 @@ h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 8px;font-weight:80
 @media(max-width:900px){.tool{grid-template-columns:minmax(0,1fr)}}
 .ctl{background:var(--panel);border-radius:14px;padding:20px;display:grid;gap:18px}
 .ctl label,.ctl legend{font-weight:600;font-size:15px}
-textarea{width:100%;min-height:170px;font:16px/1.5 ui-monospace,Menlo,Consolas,monospace;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);resize:vertical}
+textarea{width:100%;min-height:150px;font:16px/1.5 ui-monospace,Menlo,Consolas,monospace;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);resize:vertical}
 .help{font-size:14px;color:var(--mute);margin:6px 0 0}
 .help code{font-size:13px;background:var(--bg);padding:1px 5px;border-radius:4px}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;max-height:170px;overflow:auto}
+.lab{font:600 15px "Libre Franklin",sans-serif;margin:0}
+.rows{display:grid;gap:8px;margin-top:10px}
+.row{display:grid;grid-template-columns:auto minmax(0,1fr) auto 44px;grid-template-areas:"n a en rm" ". c c c";gap:6px 8px;align-items:center;padding:8px;border-radius:10px;background:var(--bg);border:1px solid var(--line)}
+.row .num{grid-area:n;font-size:13px;color:var(--mute);min-width:1.4em;text-align:right}
+.row input{width:100%;font:16px "Libre Franklin",sans-serif;min-height:40px;padding:0 10px;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.row .ra{grid-area:a;font-weight:600;text-transform:uppercase;letter-spacing:.02em}
+.row .ra::placeholder{text-transform:none;letter-spacing:0;font-weight:400}
+.row .rc{grid-area:c;width:100%;min-height:40px;font:16px/1.35 "Libre Franklin",sans-serif;padding:9px 10px;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--ink);resize:none;overflow:hidden;margin:0}
+.row .ren{grid-area:en;font-size:13px;color:var(--mute);white-space:nowrap}
+.row .rm{grid-area:rm;min-height:40px;width:44px;padding:0;font-size:22px;line-height:1;border-width:1px}
+.add{margin-top:8px;width:100%;border-style:dashed}
+.paste{margin-top:10px}
+.paste summary{cursor:pointer;font-size:14px;font-weight:600;min-height:32px;display:flex;align-items:center}
+.paste textarea{margin-top:6px}
 .chip{font-size:13px;padding:3px 8px;border-radius:999px;background:var(--bg);border:1px solid var(--line);white-space:nowrap}
 .chip b{font-weight:600}.chip i{font-style:normal;color:var(--mute)}
 .count{font-size:14px;color:var(--mute);margin-top:8px}
@@ -71,13 +84,17 @@ select{width:100%;font:16px "Libre Franklin",sans-serif;min-height:44px;padding:
   <div class="left">
   <form class="ctl" id="ctl" autocomplete="off">
     <div>
-      <label for="words">Answers</label>
-      <textarea id="words" spellcheck="false"></textarea>
-      <p class="help">Separate answers with spaces, commas or new lines. Put multi-word answers in double quotes, like <code>"ICE CREAM"</code>. Hyphens are kept: <code>SELF-RAISING</code> becomes (4-7).</p>
-      <p class="help"><b>Clues:</b> type them into the puzzle list after generating, or put one answer per line with <code>=</code> and the clue: <code>"ICE CREAM" = Cold dessert</code></p>
+      <h2 class="lab" id="ans-h">Answers and clues</h2>
+      <p class="help">One answer per box, clue underneath (optional). Multi-word answers just need spaces, like ICE CREAM; hyphens are kept, so SELF-RAISING becomes (4-7).</p>
+      <div class="rows" id="rows" role="group" aria-labelledby="ans-h"></div>
+      <button type="button" class="add" id="addrow">+ Add answer</button>
       <div class="count" id="count"></div>
-      <div class="chips" id="chips"></div>
       <div id="perr"></div>
+      <details class="paste">
+        <summary>Paste a list instead</summary>
+        <label for="words" class="help">One answer per line with <code>=</code> and the clue, e.g. <code>ICE CREAM = Cold dessert</code>. Without clues, answers can be separated by spaces or commas, with multi-word ones in double quotes. Changes here update the boxes.</label>
+        <textarea id="words" spellcheck="false"></textarea>
+      </details>
       <div class="samples"><span>Load a sample:</span><button type="button" data-sample="teatime">Teatime cryptic 15 × 15</button><button type="button" data-sample="answers">18 sample answers</button></div>
       <div class="samples"><span>Import a spreadsheet (.xlsx, .ods, .csv):</span><label class="filebtn"><input type="file" id="xlsin" accept=".xlsx,.xlsm,.ods,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.oasis.opendocument.spreadsheet">Choose file</label><button type="button" class="dl" id="xltpl">Template</button></div>
       <p class="help">Answers in column A, clues in column B. A header row (Answer, Clue) is fine, and multi-word answers don’t need quotes in a spreadsheet.</p>
@@ -229,10 +246,56 @@ const MODES = [
 $('#modes').innerHTML = MODES.map(([v, t, s, c]) => `<label class="opt"><input type="radio" name="mode" value="${v}"><span>${t}<small>${s}</small></span>${ico(c)}</label>`).join('');
 $('#size').innerHTML = '<option value="0">Auto (smallest that fits)</option>' + [9, 11, 13, 15, 17, 19, 21, 23, 25].map(n => `<option value="${n}">${n} × ${n}${n === 15 ? ' (UK standard)' : ''}</option>`).join('');
 
+// ---------- answer + clue boxes ----------
+// the boxes are what the user edits; #words (the paste box) always holds the same list as text
+let entries = [];
+const lettersOf = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z]/g, '');
+const cleanAns = s => String(s).replace(/["“”=]/g, '').replace(/\s+/g, ' ').trim();
+function entriesToText(es) {
+  return es.filter(e => cleanAns(e.a)).map(e => {
+    const a = cleanAns(e.a), c = String(e.c).replace(/\s+/g, ' ').trim();
+    return c ? `${a} = ${c}` : /\s/.test(a) ? `"${a}"` : a;
+  }).join('\n');
+}
+function textToEntries(t) {
+  const out = [];
+  for (const line of String(t).split(/\r?\n/)) {
+    const eq = line.indexOf('=');
+    if (eq >= 0) {
+      const a = line.slice(0, eq).trim().replace(/^["“]|["”]$/g, '');
+      if (a.trim()) out.push({ a: a.trim(), c: line.slice(eq + 1).trim() });
+      continue;
+    }
+    const re = /"([^"]*)"|“([^”]*)”|([^\s,;"“”]+)/g;
+    let m;
+    while ((m = re.exec(line))) { const a = (m[1] ?? m[2] ?? m[3]).trim(); if (a) out.push({ a, c: '' }); }
+  }
+  return out;
+}
+function enumOf(a) {
+  const w = CW.parse(`"${cleanAns(a)}"`).words[0];
+  return w ? `(${w.enumeration})` : '';
+}
+function renderRows() {
+  if (!entries.length) entries = [{ a: '', c: '' }];
+  $('#rows').innerHTML = entries.map((e, i) => `<div class="row" data-i="${i}"><span class="num">${i + 1}</span><input class="ra" value="${esc(e.a)}" placeholder="Answer" aria-label="Answer ${i + 1}" autocapitalize="characters" autocomplete="off" spellcheck="false" enterkeyhint="next"><span class="ren">${esc(enumOf(e.a))}</span><button type="button" class="rm" aria-label="Remove entry ${i + 1}">−</button><textarea class="rc" rows="1" placeholder="Clue (optional)" aria-label="Clue ${i + 1}" enterkeyhint="next">${esc(e.c)}</textarea></div>`).join('');
+  document.querySelectorAll('#rows .rc').forEach(fit);
+}
+// clue boxes grow to fit long clues
+function fit(t) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; }
+// replaces the whole list (samples, imports, saves, new puzzle)
+function setWords(text) { $('#words').value = text; entries = textToEntries(text); renderRows(); }
+const rowInput = (i, cls) => document.querySelector(`#rows .row[data-i="${i}"] .${cls}`);
+function addRow(at, focus) {
+  entries.splice(at, 0, { a: '', c: '' });
+  renderRows();
+  if (focus) rowInput(at, 'ra').focus();
+}
+
 // remembered inputs
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem('cwgm-v1') || '{}'); } catch (e) {}
-$('#words').value = saved.text ?? SAMPLE;
+setWords(saved.text ?? SAMPLE);
 (document.querySelector(`input[name=mode][value="${saved.mode || 'none'}"]`) || document.querySelector('input[name=mode]')).checked = true;
 $('#size').value = String(saved.size || 0);
 $('#bars').checked = !!saved.bars;
@@ -246,7 +309,6 @@ function preview() {
   const letters = words.reduce((s, w) => s + w.letters.length, 0);
   const withClue = words.filter(w => w.clue).length;
   $('#count').textContent = words.length ? `${words.length} answer${words.length > 1 ? 's' : ''} · ${letters} letters · ${withClue ? withClue + ' with clues' : 'no clues yet'}` : 'No answers yet';
-  $('#chips').innerHTML = words.map(w => `<span class="chip"><b>${esc(w.display)}</b> <i>(${w.enumeration})</i></span>`).join('');
   $('#perr').innerHTML = errors.length ? `<p class="err">${errors.map(esc).join('<br>')}</p>` : '';
   const { mode, size } = opts();
   const long = size ? words.filter(w => w.letters.length > size) : [];
@@ -381,21 +443,63 @@ async function run() {
 }
 $('#ctl').addEventListener('submit', e => { e.preventDefault(); run(); });
 $('#again').addEventListener('click', run);
-$('#words').addEventListener('input', () => {
+function wordsChanged() {
   const words = preview(); remember();
   if (!model) return;
   const byL = new Map(words.map(w => [w.letters, w.clue]));
   for (const e of model.entries) if (byL.has(e.word.letters)) e.word.clue = byL.get(e.word.letters);
   $('#plist').innerHTML = listHTML(model, false);
+}
+$('#words').addEventListener('input', () => { entries = textToEntries($('#words').value); renderRows(); wordsChanged(); });
+$('#rows').addEventListener('input', e => {
+  const row = e.target.closest('.row');
+  if (!row) return;
+  const i = +row.dataset.i, isA = e.target.classList.contains('ra');
+  if (isA) { entries[i].a = e.target.value; row.querySelector('.ren').textContent = enumOf(e.target.value); }
+  else { entries[i].c = e.target.value; fit(e.target); }
+  $('#words').value = entriesToText(entries);
+  wordsChanged();
 });
+$('#rows').addEventListener('click', e => {
+  const b = e.target.closest('.rm');
+  if (!b) return;
+  const i = +b.closest('.row').dataset.i;
+  entries.splice(i, 1);
+  renderRows();
+  $('#words').value = entriesToText(entries);
+  wordsChanged();
+  const next = rowInput(Math.min(i, entries.length - 1), 'ra');
+  if (next) next.focus();
+});
+$('#rows').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || !e.target.matches('#rows input, #rows textarea')) return;
+  e.preventDefault();
+  const i = +e.target.closest('.row').dataset.i;
+  if (e.target.classList.contains('ra')) rowInput(i, 'rc').focus();
+  else if (i + 1 < entries.length) rowInput(i + 1, 'ra').focus();
+  else addRow(i + 1, true);
+});
+// pasting several lines into an answer box adds them as separate entries
+$('#rows').addEventListener('paste', e => {
+  if (!e.target.classList.contains('ra')) return;
+  const t = (e.clipboardData || window.clipboardData).getData('text');
+  if (!/[\r\n]/.test(t.trim())) return;
+  e.preventDefault();
+  const i = +e.target.closest('.row').dataset.i, add = textToEntries(t);
+  const empty = !entries[i].a.trim() && !entries[i].c.trim();
+  entries.splice(empty ? i : i + 1, empty ? 1 : 0, ...add);
+  renderRows();
+  $('#words').value = entriesToText(entries);
+  wordsChanged();
+});
+$('#addrow').addEventListener('click', () => addRow(entries.length, true));
 $('#plist').addEventListener('input', e => {
   const inp = e.target.closest('.clin');
   if (!inp || !model) return;
   const k = inp.dataset.k, v = inp.value.replace(/\s+/g, ' ').trim();
   for (const en of model.entries) if (en.word.letters === k) en.word.clue = v;
-  const { words } = CW.parse($('#words').value);
-  const w = words.find(x => x.letters === k);
-  if (w) { w.clue = v; $('#words').value = CW.serialise(words); }
+  const i = entries.findIndex(x => lettersOf(x.a) === k);
+  if (i >= 0) { entries[i].c = v; $('#words').value = entriesToText(entries); const ci = rowInput(i, 'rc'); if (ci) { ci.value = v; fit(ci); } }
   preview(); remember();
 });
 $('#plist').addEventListener('keydown', e => {
@@ -518,7 +622,7 @@ function renderSaves() {
 const findSave = key => allSaves().find(x => x.src + ':' + x.id === key);
 function openSave(x, imported) {
   if (!x || typeof x.text !== 'string') { note('That isn’t a crossword save.'); return; }
-  $('#words').value = x.text;
+  setWords(x.text);
   const mode = ['none', 'rot', 'lr', 'tb', 'both'].includes(x.mode) ? x.mode : 'none';
   document.querySelector(`input[name=mode][value="${mode}"]`).checked = true;
   $('#size').value = [...$('#size').options].some(o => o.value === String(x.size)) ? String(x.size) : '0';
@@ -540,13 +644,13 @@ $('#newp').addEventListener('click', e => {
     return;
   }
   b.dataset.armed = ''; b.textContent = 'New puzzle';
-  $('#words').value = ''; $('#pname').value = '';
+  setWords(''); $('#pname').value = '';
   cur = { id: null, src: null };
   preview();
   showEmpty('New puzzle: type your answers (and clues), then press Generate grid.');
   remember(); renderSaves();
   note(cur.id ? '' : 'Started a new puzzle. Anything you saved is still in the list.');
-  $('#words').focus();
+  rowInput(0, 'ra').focus();
 });
 $('#saveas').addEventListener('click', () => save(true));
 $('#pname').addEventListener('input', remember);
@@ -726,8 +830,8 @@ let pendingImport = null;
 function applyImport(how) {
   const { text, n, name } = pendingImport;
   pendingImport = null;
-  if (how === 'add') $('#words').value = $('#words').value.replace(/\s+$/, '') + '\n' + text;
-  else { $('#words').value = text; $('#pname').value = name; cur = { id: null, src: null }; }
+  if (how === 'add') setWords($('#words').value.replace(/\s+$/, '') + '\n' + text);
+  else { setWords(text); $('#pname').value = name; cur = { id: null, src: null }; }
   $('#ximp').innerHTML = `<p class="help">${how === 'add' ? 'Added' : 'Imported'} ${n} answer${n === 1 ? '' : 's'} from the spreadsheet.</p>`;
   preview(); remember(); renderSaves(); run();
 }
@@ -807,7 +911,7 @@ document.querySelector('.samples').addEventListener('click', e => {
     openSave(TEATIME, true);
     note('Loaded the Teatime cryptic sample. Press Save to keep a copy in My crosswords.');
   } else {
-    $('#words').value = SAMPLE; $('#pname').value = '';
+    setWords(SAMPLE); $('#pname').value = '';
     document.querySelector('input[name=mode][value="none"]').checked = true;
     $('#size').value = '0';
     cur = { id: null, src: null };

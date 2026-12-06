@@ -6,14 +6,15 @@ Type in a list of answers and it builds a UK-style blocked crossword grid that f
 
 ## Features
 
-- **Answers:** separate them with spaces, commas or new lines. Put multi-word answers in double quotes (`"ICE CREAM"` → (3,5)); hyphens are kept (`SELF-RAISING` → (4-7)).
-- **Clues:** put one answer per line followed by `=` and the clue, or type clues straight into the puzzle list after generating.
+- **Answers and clues:** one row per entry, with an answer box and a clue box underneath. **+ Add answer** adds a row and **−** removes one. Multi-word answers just need spaces (no quotes), and hyphens are kept (`SELF-RAISING` → (4-7)). Enter moves to the next box, and pasting several lines into an answer box adds them as separate rows.
+- **Paste a list:** a collapsible text box for bulk entry, one answer per line with `=` and the clue:
 
   ```
-  "BANK HOLIDAY" = Rely on vacation for this day off
+  BANK HOLIDAY = Rely on vacation for this day off
   QUEUE = Line formed by a letter, we hear
   ```
 
+  Clues can also be typed into the puzzle list after generating; they stay in step with the clue boxes.
 - **Spreadsheet import:** choose a `.xlsx` (Excel), `.ods` (LibreOffice/OpenOffice) or `.csv` file with answers in column A and clues in column B (an Answer/Clue header row is fine; multi-word answers need no quotes). "Template" downloads a starter workbook. Import replaces the current answers or adds to them.
 - **Symmetry:** none, rotational (the UK standard), one plane (left–right or top–bottom) or two planes.
 - **Grid size:** auto (smallest that fits) or fixed from 9 × 9 to 25 × 25.
