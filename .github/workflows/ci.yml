@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate compose file
+        run: docker network create cloudflare-net && docker compose config --quiet
+      - name: Build image
+        run: docker build -t tools:ci .
+      - name: Start container and check it
+        run: |
+          docker run -d --name tools -p 8080:8080 -e YT_CHAPTERS_URL=https://yt.example.com tools:ci
+          for i in $(seq 1 30); do
+            status=$(docker inspect -f '{{.State.Health.Status}}' tools)
+            echo "health: $status"
+            [ "$status" = "healthy" ] && break
+            sleep 2
+          done
+          [ "$status" = "healthy" ] || { docker logs tools; exit 1; }
+          curl -fsS http://localhost:8080/ | grep -q 'Crossword grid maker'
+          curl -fsS http://localhost:8080/crossword-grid-maker/ > /dev/null
+          curl -fsS http://localhost:8080/links.json | python3 -c "import json,sys; d=json.load(sys.stdin); assert d[0]['url']=='https://yt.example.com', d"

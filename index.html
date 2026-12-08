@@ -11,33 +11,113 @@
 :root{color-scheme:light dark;--bg:light-dark(#fff,#111);--ink:light-dark(#111,#f0f0f0);--mute:light-dark(#5b5b5b,#a9a9a9);--panel:light-dark(#f1f1ef,#1d1d1d);--acc:#ffd000}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Libre Franklin",system-ui,sans-serif}
-main{max-width:900px;margin:0 auto;padding:clamp(28px,5vw,64px) max(5vw,16px)}
+main{max-width:960px;margin:0 auto;padding:clamp(28px,5vw,64px) max(5vw,16px)}
 h1{font:800 clamp(32px,5vw,48px)/1.05 Archivo,sans-serif;margin:0 0 8px}
-p{color:var(--mute);margin:0 0 28px}
-ul{list-style:none;padding:0;margin:0;display:grid;gap:14px}
-a.card{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center;padding:16px;border-radius:14px;background:var(--panel);color:inherit;text-decoration:none;border:2px solid transparent}
-a.card:hover,a.card:focus-visible{border-color:var(--ink);outline:none}
-a.card b{display:block;font:800 20px Archivo,sans-serif}
-a.card span{color:var(--mute);font-size:15px}
-svg{display:block}
+h2{font:800 15px Archivo,sans-serif;text-transform:uppercase;letter-spacing:.08em;color:var(--mute);margin:40px 0 14px}
+p.lede{color:var(--mute);margin:0 0 12px}
+.grid{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+a.tile{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;height:100%;padding:22px 14px 18px;border-radius:16px;background:var(--panel);color:inherit;text-decoration:none;border:2px solid transparent;transition:transform .12s ease}
+a.tile:hover,a.tile:focus-visible{border-color:var(--ink);outline:none;transform:translateY(-2px)}
+a.tile b{font:800 16px/1.2 Archivo,sans-serif}
+a.tile span{color:var(--mute);font-size:13px;line-height:1.4}
+.icon{width:72px;height:72px;border-radius:18px;display:grid;place-items:center;background:var(--bg)}
+.icon svg{display:block}
+.ext{position:absolute;top:10px;right:10px;font-size:11px;font-weight:600;padding:2px 7px;border-radius:999px;background:var(--acc);color:#111;font-style:normal}
+@media (prefers-reduced-motion:reduce){a.tile{transition:none}a.tile:hover{transform:none}}
 </style>
 </head>
 <body>
 <main>
   <h1>Tools</h1>
-  <p>Small browser tools. Each one runs in the page, with nothing to install.</p>
-  <ul>
+  <p class="lede">Pick a tool. The browser tools run in the page with nothing to install.</p>
+
+  <h2 id="h-tools">Browser tools</h2>
+  <ul class="grid" aria-labelledby="h-tools">
     <li>
-      <a class="card" href="crossword-grid-maker/">
-        <svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true">
-          <rect x="1" y="1" width="54" height="54" fill="#fff" stroke="#111" stroke-width="2"/>
-          <g fill="#111"><rect x="1" y="1" width="18" height="18"/><rect x="37" y="37" width="18" height="18"/><rect x="37" y="1" width="18" height="18"/><rect x="1" y="37" width="18" height="18"/></g>
-          <path d="M19 1v54M37 1v54M1 19h54M1 37h54" stroke="#111" stroke-width="1.5"/>
-        </svg>
-        <div><b>Crossword grid maker</b><span>Turn a list of answers into a UK-style crossword grid, with clues, symmetry options, image exports and saved puzzles.</span></div>
+      <a class="tile" href="crossword-grid-maker/">
+        <div class="icon">
+          <svg width="48" height="48" viewBox="0 0 56 56" aria-hidden="true">
+            <rect x="1" y="1" width="54" height="54" fill="#fff" stroke="#111" stroke-width="2"/>
+            <g fill="#111"><rect x="1" y="1" width="18" height="18"/><rect x="37" y="37" width="18" height="18"/><rect x="37" y="1" width="18" height="18"/><rect x="1" y="37" width="18" height="18"/></g>
+            <path d="M19 1v54M37 1v54M1 19h54M1 37h54" stroke="#111" stroke-width="1.5"/>
+          </svg>
+        </div>
+        <b>Crossword grid maker</b>
+        <span>UK-style grids from a list of answers, with clues and exports</span>
       </a>
     </li>
   </ul>
+
+  <section id="apps" hidden>
+    <h2 id="h-apps">Homelab apps</h2>
+    <ul class="grid" id="app-list" aria-labelledby="h-apps"></ul>
+  </section>
 </main>
+
+<!-- Icons for linked apps, referenced by id from links.json -->
+<template id="icon-yt-chapters">
+  <svg width="48" height="48" viewBox="0 0 48 48" aria-hidden="true">
+    <rect x="2" y="8" width="44" height="32" rx="6" fill="#111"/>
+    <g fill="#ffd000">
+      <rect x="7" y="21" width="3" height="6" rx="1.5"/><rect x="12" y="16" width="3" height="16" rx="1.5"/><rect x="17" y="19" width="3" height="10" rx="1.5"/>
+      <rect x="28" y="14" width="3" height="20" rx="1.5"/><rect x="33" y="18" width="3" height="12" rx="1.5"/><rect x="38" y="21" width="3" height="6" rx="1.5"/>
+    </g>
+    <path d="M24 10v28" stroke="#fff" stroke-width="2" stroke-dasharray="3 3"/>
+  </svg>
+</template>
+<template id="icon-default">
+  <svg width="48" height="48" viewBox="0 0 48 48" aria-hidden="true">
+    <rect x="4" y="4" width="40" height="40" rx="8" fill="#111"/>
+    <path d="M17 31 31 17M20 17h11v11" stroke="#ffd000" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+</template>
+
+<script>
+// Linked apps run in their own containers. links.json is written by the
+// container at start-up from environment variables; on GitHub Pages it
+// doesn't exist, so this section just stays hidden.
+(async () => {
+  let apps;
+  try {
+    const res = await fetch('links.json', { cache: 'no-store' });
+    if (!res.ok) return;
+    apps = await res.json();
+  } catch { return; }
+  if (!Array.isArray(apps)) return;
+
+  const list = document.getElementById('app-list');
+  for (const app of apps) {
+    let url;
+    try { url = new URL(app.url); } catch { continue; }       // skips blank/unset URLs
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') continue;
+
+    const a = document.createElement('a');
+    a.className = 'tile';
+    a.href = url.href;
+    a.target = '_blank';
+    a.rel = 'noopener';
+
+    const icon = document.createElement('div');
+    icon.className = 'icon';
+    const tpl = document.getElementById('icon-' + app.icon) || document.getElementById('icon-default');
+    icon.append(tpl.content.cloneNode(true));
+
+    const badge = document.createElement('i');
+    badge.className = 'ext';
+    badge.textContent = 'App ↗';
+
+    const name = document.createElement('b');
+    name.textContent = app.name || url.hostname;
+    const desc = document.createElement('span');
+    desc.textContent = app.description || '';
+
+    a.append(badge, icon, name, desc);
+    const li = document.createElement('li');
+    li.append(a);
+    list.append(li);
+  }
+  if (list.children.length) document.getElementById('apps').hidden = false;
+})();
+</script>
 </body>
 </html>
