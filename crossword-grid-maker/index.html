@@ -51,7 +51,7 @@ h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 8px;font-weight:80
 .bar .tin{margin:0;width:220px;min-height:40px}
 @media(max-width:700px){.bar .tin{width:auto;flex:1 1 150px}}
 #samples button[data-armed="1"]{background:#c62828;border-color:#c62828;color:#fff!important;border-color:#c62828!important}
-.loaders{display:grid;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.loaders{display:grid;gap:8px;margin:12px 0 4px;padding-bottom:12px;border-bottom:1px solid var(--line)}
 .loaders .grp{flex:initial}
 .loaders button,.loaders .filebtn{min-height:40px;font:600 14px Archivo,sans-serif;padding:0 12px;border-radius:8px;border:1px solid var(--ink);background:var(--bg);color:var(--ink);display:inline-flex;align-items:center;cursor:pointer;white-space:nowrap}
 .loaders .dl{display:none}.can-dl .loaders .dl{display:inline-flex}
@@ -83,6 +83,14 @@ textarea{width:100%;min-height:150px;font:16px/1.5 ui-monospace,Menlo,Consolas,m
 .help{font-size:14px;color:var(--mute);margin:6px 0 0}
 .help code{font-size:13px;background:var(--bg);padding:1px 5px;border-radius:4px}
 .lab{font:600 15px "Libre Franklin",sans-serif;margin:0}
+.pan>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;min-height:40px}
+.pan>summary::-webkit-details-marker{display:none}
+.pan>summary::after{content:"";width:9px;height:9px;margin-left:auto;flex:none;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translate(-2px,-2px);transition:transform .15s}
+.pan:not([open])>summary::after{transform:rotate(-45deg)}
+.pan>summary h2{flex:1}
+.pan>summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px;border-radius:6px}
+.ctl>.pan+.pan{border-top:1px solid var(--line);padding-top:14px}
+.lab{font-size:17px;font-weight:700}
 .rows{display:grid;gap:8px;margin-top:10px}
 .row{display:grid;grid-template-columns:auto minmax(0,1fr) auto 44px;grid-template-areas:"n a en rm" ". c c c";gap:6px 8px;align-items:center;padding:8px;border-radius:10px;background:var(--bg);border:1px solid var(--line)}
 .row .num{grid-area:n;font-size:13px;color:var(--mute);min-width:1.4em;text-align:right}
@@ -115,13 +123,9 @@ select{width:100%;font:16px "Libre Franklin",sans-serif;min-height:44px;padding:
 <main class="band" style="padding-top:12px"><div class="wrap tool">
   <div class="left">
   <form class="ctl" id="ctl" autocomplete="off">
-    <div>
-      <h2 class="lab" id="ans-h">Answers and clues</h2>
+    <details class="pan" id="pan-ans" open>
+      <summary><h2 class="lab" id="ans-h">Answers and clues</h2></summary>
       <p class="help">One answer per box, clue underneath (optional). Multi-word answers just need spaces, like ICE CREAM; hyphens are kept, so SELF-RAISING becomes (4-7).</p>
-      <div class="rows" id="rows" role="group" aria-labelledby="ans-h"></div>
-      <button type="button" class="add" id="addrow">+ Add answer</button>
-      <div class="count" id="count"></div>
-      <div id="perr"></div>
       <div class="loaders">
         <div class="grp">
           <label class="filebtn" title="Excel (.xlsx), LibreOffice (.ods) or CSV: answers in column A, clues in column B"><input type="file" id="xlsin" accept=".xlsx,.xlsm,.ods,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.oasis.opendocument.spreadsheet">Import spreadsheet</label><button type="button" class="dl" id="xltpl" title="Download a starter workbook with Answer and Clue columns">Template</button>
@@ -131,21 +135,28 @@ select{width:100%;font:16px "Libre Franklin",sans-serif;min-height:44px;padding:
         </div>
       </div>
       <div id="ximp" role="status"></div>
+      <div class="rows" id="rows" role="group" aria-labelledby="ans-h"></div>
+      <button type="button" class="add" id="addrow">+ Add answer</button>
+      <div class="count" id="count"></div>
+      <div id="perr"></div>
       <details class="paste">
         <summary>Paste a list instead</summary>
         <label for="words" class="help">One answer per line with <code>=</code> and the clue, e.g. <code>ICE CREAM = Cold dessert</code>. Without clues, answers can be separated by spaces or commas, with multi-word ones in double quotes. Changes here update the boxes.</label>
         <textarea id="words" spellcheck="false"></textarea>
       </details>
-    </div>
-    <fieldset>
-      <legend>Symmetry</legend>
-      <div class="opts" id="modes"></div>
-      <div id="shint"></div>
-    </fieldset>
-    <div>
-      <label for="size">Grid size</label>
-      <select id="size"></select>
-    </div>
+    </details>
+    <details class="pan" id="pan-grid" open>
+      <summary><h2 class="lab">Symmetry and size</h2></summary>
+      <fieldset>
+        <legend class="vh">Symmetry</legend>
+        <div class="opts" id="modes"></div>
+        <div id="shint"></div>
+      </fieldset>
+      <div style="margin-top:14px">
+        <label for="size">Grid size</label>
+        <select id="size"></select>
+      </div>
+    </details>
     <div class="go">
       <button type="submit" class="primary" id="gen">Generate grid</button>
       <button type="button" id="again" hidden>Try another layout</button>
@@ -170,11 +181,12 @@ select{width:100%;font:16px "Libre Franklin",sans-serif;min-height:44px;padding:
 .filebtn input{position:absolute;opacity:0;width:1px;height:1px}
 .filebtn:focus-within{outline:3px solid var(--acc);outline-offset:2px}
 </style>
-  <section class="ctl saves" aria-labelledby="sv-h">
-    <div><h2 id="sv-h">My crosswords</h2><p class="where" id="swhere">Saves are kept in this browser.</p></div>
+  <details class="ctl saves pan" id="pan-saves" open>
+    <summary><h2 id="sv-h">My crosswords</h2></summary>
+    <p class="where" id="swhere">Saves are kept in this browser.</p>
     <ul class="slist" id="savelist"></ul>
     <p class="snote" id="cnote"></p>
-  </section>
+  </details>
   </div>
 
 <style>
@@ -211,8 +223,8 @@ select{width:100%;font:16px "Libre Franklin",sans-serif;min-height:44px;padding:
   <section class="out" aria-live="polite">
     <div class="status" id="status">Building a grid from the sample answers…</div>
     <div id="warn"></div>
-    <div class="sheet">
-      <h2>Puzzle <span id="pmeta"></span></h2>
+    <details class="sheet pan" id="pan-puz" open>
+      <summary><h2>Puzzle <span id="pmeta"></span></h2></summary>
       <div class="pair">
         <div class="paper" id="pgrid"></div>
         <div class="lists" id="plist"></div>
@@ -223,9 +235,9 @@ select{width:100%;font:16px "Libre Franklin",sans-serif;min-height:44px;padding:
         <button type="button" class="dl" data-dl="p-png">Puzzle PNG</button>
         <button type="button" class="dl" data-dl="p-pdf">Puzzle PDF (A4)</button>
       </div>
-    </div>
-    <div class="sheet">
-      <h2>Solution</h2>
+    </details>
+    <details class="sheet pan" id="pan-sol" open>
+      <summary><h2>Solution</h2></summary>
       <div class="pair">
         <div class="paper" id="sgrid"></div>
         <div class="lists" id="slist"></div>
@@ -237,7 +249,7 @@ select{width:100%;font:16px "Libre Franklin",sans-serif;min-height:44px;padding:
         <button type="button" class="dl" data-dl="print">Printable page (.html)</button>
       </div>
       <p class="note" id="dlnote"></p>
-    </div>
+    </details>
     <p class="note">The answers and cryptic clues loaded first are a sample — press New puzzle to start your own.</p>
   </section>
 </div></main>
@@ -1361,6 +1373,16 @@ $('#xltpl').addEventListener('click', async () => {
   try { await dl.save({ filename: 'crossword-answers-template.xlsx', data: templateXlsx() }); }
   catch (err) { if (!err || err.code !== 'declined') $('#ximp').innerHTML = '<p class="err">The template download didn’t go through.</p>'; }
 });
+
+// ---------- collapsible panels: remember which are open ----------
+{
+  let st = {};
+  try { st = JSON.parse(localStorage.getItem('cwgm-panels') || '{}'); } catch (e) {}
+  document.querySelectorAll('details.pan').forEach(d => {
+    if (d.id in st) d.open = st[d.id];
+    d.addEventListener('toggle', () => { st[d.id] = d.open; try { localStorage.setItem('cwgm-panels', JSON.stringify(st)); } catch (e) {} });
+  });
+}
 
 // ---------- samples ----------
 const TEATIME = {"text":"QUEUE = Line formed by a letter, we hear\nSCONE = Son with ice-cream holder gets cream tea item\nJAM = Preserve a hold-up\nPUDDING = Northern Irish party returns to ring for afters\nMARMITE = Spoil a tiny creature you'll love or hate\nDRIZZLE = Daughter's charm with the French makes light rain\nCRICKET = Game insect\nCRUMPET = Cold drink, darling, for a teatime treat\nBISCUIT = Something to dunk: two-way suit taking clubs\nPUB = Local found in republic\nTRIFLE = Dessert of little consequence\nKETTLE = Settle, swapping son for king, it's always being put on\nJUMPER = Pullover that clears fences\nBROLLY = Bishop's roll with an unknown keeps the rain off\nROAST = Criticise Sunday dinner\nFOG = Cloud murk\nMIST = Haze overlooked, we hear\nTART = Sharp pastry\nCOCKLES = Rooster with the Parisian shellfish\nCHEDDAR = Cheese gorge\nPIE = Circle's constant energy in a pastry dish\nBEANS = Banes cooked for a toast topping\nTRAIN = Coach for the railway\nTEAPOT = Top tea brewed in this\nPUZZLE = This, for one, needs solving","mode":"rot","size":15,"bars":false,"layout":{"S":15,"pl":[{"k":"QUEUE","r":5,"c":7,"d":1},{"k":"SCONE","r":11,"c":10,"d":0},{"k":"ROAST","r":3,"c":0,"d":0},{"k":"JAM","r":2,"c":2,"d":1},{"k":"FOG","r":10,"c":12,"d":1},{"k":"MIST","r":11,"c":7,"d":1},{"k":"TART","r":0,"c":7,"d":1},{"k":"PUDDING","r":12,"c":3,"d":0},{"k":"MARMITE","r":2,"c":5,"d":0},{"k":"DRIZZLE","r":2,"c":0,"d":1},{"k":"COCKLES","r":6,"c":14,"d":1},{"k":"CRICKET","r":0,"c":9,"d":1},{"k":"CHEDDAR","r":8,"c":5,"d":1},{"k":"CRUMPET","r":8,"c":5,"d":0},{"k":"BISCUIT","r":6,"c":3,"d":0},{"k":"PUB","r":12,"c":3,"d":1},{"k":"PIE","r":0,"c":11,"d":1},{"k":"BEANS","r":7,"c":10,"d":1},{"k":"TRAIN","r":3,"c":4,"d":1},{"k":"TRIFLE","r":14,"c":7,"d":0},{"k":"TEAPOT","r":0,"c":2,"d":0},{"k":"KETTLE","r":4,"c":9,"d":0},{"k":"PUZZLE","r":10,"c":0,"d":0},{"k":"JUMPER","r":9,"c":1,"d":1},{"k":"BROLLY","r":0,"c":13,"d":1}]},"name":"Teatime cryptic 15x15"};
