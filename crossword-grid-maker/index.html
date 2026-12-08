@@ -213,6 +213,7 @@ select{width:100%;font:16px "Libre Franklin",sans-serif;min-height:44px;padding:
         <label class="tick"><input type="checkbox" id="bars"> Show word breaks on the puzzle grid</label>
         <button type="button" class="dl" data-dl="p-svg">Puzzle SVG</button>
         <button type="button" class="dl" data-dl="p-png">Puzzle PNG</button>
+        <button type="button" class="dl" data-dl="p-pdf">Puzzle PDF (A4)</button>
       </div>
     </div>
     <div class="sheet">
@@ -224,6 +225,7 @@ select{width:100%;font:16px "Libre Franklin",sans-serif;min-height:44px;padding:
       <div class="tools">
         <button type="button" class="dl" data-dl="s-svg">Solution SVG</button>
         <button type="button" class="dl" data-dl="s-png">Solution PNG</button>
+        <button type="button" class="dl" data-dl="s-pdf">Solution PDF (A4)</button>
         <button type="button" class="dl" data-dl="print">Printable page (.html)</button>
       </div>
       <p class="note" id="dlnote"></p>
@@ -772,12 +774,16 @@ function wrapText(text, max) {
   if (cur) lines.push(cur);
   return lines.length ? lines : [''];
 }
-function sheetSVG(m, { filled, bars, title }) {
-  const G = m.S * C + P * 2, pad = 20, gap = 30, colW = 300, lh = 21, head = 30;
-  const inner = gridSVG(m, { filled, bars }).replace('<svg ', `<svg x="${pad}" y="${pad}" `);
+// landscape: grid left, clue columns right. portrait (for A4 PDFs): grid on top, clue columns below
+function sheetSVG(m, { filled, bars, title, portrait }) {
+  const G = m.S * C + P * 2, pad = 20, gap = 30, colW = 300, lh = 21, head = 30, cg = 24;
+  const Wi = portrait ? Math.max(G, colW * 2 + cg) : G + gap + colW * 2;
+  const gx = portrait ? pad + (Wi - G) / 2 : pad;
+  const cx0 = portrait ? pad + (Wi - colW * 2 - cg) / 2 : pad + G + gap, cy0 = portrait ? pad + G + 26 : pad;
+  const inner = gridSVG(m, { filled, bars }).replace('<svg ', `<svg x="${gx}" y="${pad}" `);
   const cols = [0, 1].map((d, ci) => {
-    const x = pad + G + gap + ci * colW;
-    let y = pad, o = `<text x="${x}" y="${y + 16}" font-size="16" font-weight="700" fill="#111">${d ? 'Down' : 'Across'}</text>`;
+    const x = cx0 + ci * (colW + (portrait ? cg : 0));
+    let y = cy0, o = `<text x="${x}" y="${y + 16}" font-size="16" font-weight="700" fill="#111">${d ? 'Down' : 'Across'}</text>`;
     y += head;
     for (const e of m.entries.filter(en => en.d === d)) {
       // solution shows the answer; puzzle shows the clue when there is one, otherwise a line to write it on
@@ -791,11 +797,12 @@ function sheetSVG(m, { filled, bars, title }) {
       o += `<text x="${x + colW - 14}" y="${y + 14 + (lines.length - 1) * lh}" font-size="13" text-anchor="end" fill="#555">(${e.word.enumeration})</text>`;
       y += lines.length * lh + 2;
     }
-    return { o, h: y - pad };
+    return { o, h: y - cy0 };
   });
   // a saved puzzle's name goes across the top
   const top = title ? 44 : 0;
-  const Wt = pad + G + gap + colW * 2 + pad, Ht = top + pad + Math.max(G, cols[0].h, cols[1].h) + pad;
+  const body = portrait ? G + 26 + Math.max(cols[0].h, cols[1].h) : Math.max(G, cols[0].h, cols[1].h);
+  const Wt = pad + Wi + pad, Ht = top + pad + body + pad;
   const heading = title ? `<text x="${pad}" y="${pad + 22}" font-size="24" font-weight="700" fill="#111">${esc(title)}</text>` : '';
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${Wt} ${Ht}" width="${Wt}" height="${Ht}" font-family="Helvetica, Arial, sans-serif"><rect width="${Wt}" height="${Ht}" fill="#fff"/>${heading}<g transform="translate(0 ${top})">${inner}${cols[0].o}${cols[1].o}</g></svg>`;
 }
@@ -964,6 +971,38 @@ async function png(svg) {
   g.drawImage(img, 0, 0, cv.width, cv.height);
   return new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error('PNG failed')), 'image/png'));
 }
+// single-page A4 PDF holding one sheet as a high-resolution image
+async function sheetJpeg(svg) {
+  const img = new Image();
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  await img.decode();
+  const k = 3, cv = document.createElement('canvas');
+  cv.width = img.naturalWidth * k; cv.height = img.naturalHeight * k;
+  const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+  g.drawImage(img, 0, 0, cv.width, cv.height);
+  const blob = await new Promise((res, rej) => cv.toBlob(x => x ? res(x) : rej(new Error('image failed')), 'image/jpeg', 0.92));
+  return { bytes: new Uint8Array(await blob.arrayBuffer()), w: cv.width, h: cv.height };
+}
+function a4Pdf({ bytes, w, h }, title) {
+  const PW = 595.28, PH = 841.89, M = 28.35, s = Math.min((PW - 2 * M) / w, (PH - 2 * M) / h);
+  const dw = w * s, dh = h * s, x = (PW - dw) / 2, y = PH - M - dh;
+  const enc = new TextEncoder(), parts = [], offs = [];
+  let len = 0;
+  const push = u => { parts.push(u); len += u.length; }, str = t => push(enc.encode(t));
+  const obj = (n, body) => { offs[n] = len; str(`${n} 0 obj\n`); body(); str('\nendobj\n'); };
+  const pdfText = t => '(' + String(t).replace(/[^\x20-\x7e]/g, '').replace(/[\\()]/g, c => '\\' + c) + ')';
+  const content = `q ${dw.toFixed(2)} 0 0 ${dh.toFixed(2)} ${x.toFixed(2)} ${y.toFixed(2)} cm /Im0 Do Q`;
+  str('%PDF-1.4\n%\u00e2\u00e3\n');
+  obj(1, () => str('<< /Type /Catalog /Pages 2 0 R >>'));
+  obj(2, () => str('<< /Type /Pages /Kids [3 0 R] /Count 1 >>'));
+  obj(3, () => str(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`));
+  obj(4, () => { str(`<< /Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${bytes.length} >>\nstream\n`); push(bytes); str('\nendstream'); });
+  obj(5, () => str(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`));
+  obj(6, () => str(`<< /Title ${pdfText(title || 'Crossword')} /Producer (Crossword grid maker) >>`));
+  const xref = len;
+  str(`xref\n0 7\n0000000000 65535 f \n${[1, 2, 3, 4, 5, 6].map(n => String(offs[n]).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size 7 /Root 1 0 R /Info 6 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  return new Blob(parts, { type: 'application/pdf' });
+}
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-dl]');
   if (!b || !model || !dl) return;
@@ -977,6 +1016,8 @@ document.addEventListener('click', async e => {
       kind === 's-svg' ? { filename: base + 'solution.svg', data: s } :
       kind === 'p-png' ? { filename: base + 'puzzle.png', data: await png(p) } :
       kind === 's-png' ? { filename: base + 'solution.png', data: await png(s) } :
+      kind === 'p-pdf' ? { filename: base + 'puzzle.pdf', data: a4Pdf(await sheetJpeg(sheetSVG(model, { filled: false, bars, title: t, portrait: true })), t || 'Crossword') } :
+      kind === 's-pdf' ? { filename: base + 'solution.pdf', data: a4Pdf(await sheetJpeg(sheetSVG(model, { filled: true, bars: true, title: t ? t + ': solution' : '', portrait: true })), (t || 'Crossword') + ' solution') } :
       { filename: base + 'printable.html', data: printable(model, bars, t) };
     await dl.save(file);
   } catch (err) {
