@@ -50,10 +50,15 @@ h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 8px;font-weight:80
 .bar .dl{display:none}.can-dl .bar .dl{display:inline-flex}
 .bar .tin{margin:0;width:220px;min-height:40px}
 @media(max-width:700px){.bar .tin{width:auto;flex:1 1 150px}}
-#samples button[data-armed="1"]{background:#c62828;border-color:#c62828;color:#fff}
+#samples button[data-armed="1"]{background:#c62828;border-color:#c62828;color:#fff!important;border-color:#c62828!important}
+.loaders{display:grid;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.loaders .grp{flex:initial}
+.loaders button,.loaders .filebtn{min-height:40px;font:600 14px Archivo,sans-serif;padding:0 12px;border-radius:8px;border:1px solid var(--ink);background:var(--bg);color:var(--ink);display:inline-flex;align-items:center;cursor:pointer;white-space:nowrap}
+.loaders .dl{display:none}.can-dl .loaders .dl{display:inline-flex}
+#ximp .err,#ximp .help{margin:8px 0 0}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .msgs{display:grid;gap:4px;margin-top:6px}
-.msgs:has(.snote:empty):has(#ximp:empty){display:none}
+.msgs:has(.snote:empty){display:none}
 .msgs .err,.msgs .help{margin:0}
 </style>
 <nav class="bar" aria-label="Puzzle actions"><div class="wrap">
@@ -65,14 +70,8 @@ h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 8px;font-weight:80
   <div class="grp">
     <label class="filebtn"><input type="file" id="import" accept=".json,application/json">Open save file</label><button type="button" class="dl" id="export">Download save file</button>
   </div>
-  <div class="grp">
-    <label class="filebtn" title="Excel (.xlsx), LibreOffice (.ods) or CSV: answers in column A, clues in column B"><input type="file" id="xlsin" accept=".xlsx,.xlsm,.ods,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.oasis.opendocument.spreadsheet">Import spreadsheet</label><button type="button" class="dl" id="xltpl" title="Download a starter workbook with Answer and Clue columns">Template</button>
-  </div>
-  <div class="grp" id="samples">
-    <span class="gl">Load a sample:</span><button type="button" data-sample="teatime">Teatime cryptic 15 × 15</button><button type="button" data-sample="answers">18 sample answers</button>
-  </div>
 </div>
-<div class="wrap msgs"><p class="snote" id="snote" role="status"></p><div id="ximp" role="status"></div></div>
+<div class="wrap msgs"><p class="snote" id="snote" role="status"></p></div>
 </nav>
 
 <style>
@@ -123,6 +122,15 @@ select{width:100%;font:16px "Libre Franklin",sans-serif;min-height:44px;padding:
       <button type="button" class="add" id="addrow">+ Add answer</button>
       <div class="count" id="count"></div>
       <div id="perr"></div>
+      <div class="loaders">
+        <div class="grp">
+          <label class="filebtn" title="Excel (.xlsx), LibreOffice (.ods) or CSV: answers in column A, clues in column B"><input type="file" id="xlsin" accept=".xlsx,.xlsm,.ods,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.oasis.opendocument.spreadsheet">Import spreadsheet</label><button type="button" class="dl" id="xltpl" title="Download a starter workbook with Answer and Clue columns">Template</button>
+        </div>
+        <div class="grp" id="samples">
+          <span class="gl">Load a sample:</span><button type="button" data-sample="teatime">Teatime cryptic 15 × 15</button><button type="button" data-sample="answers">18 sample answers</button>
+        </div>
+      </div>
+      <div id="ximp" role="status"></div>
       <details class="paste">
         <summary>Paste a list instead</summary>
         <label for="words" class="help">One answer per line with <code>=</code> and the clue, e.g. <code>ICE CREAM = Cold dessert</code>. Without clues, answers can be separated by spaces or commas, with multi-word ones in double quotes. Changes here update the boxes.</label>
