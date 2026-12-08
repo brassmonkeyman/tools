@@ -1,0 +1,11 @@
+.git
+.github
+.env
+.env.*
+Dockerfile
+docker-compose.yml
+.dockerignore
+.gitignore
+crossword-grid-maker/build.py
+crossword-grid-maker/src
+README.md

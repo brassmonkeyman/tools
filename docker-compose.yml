@@ -1,0 +1,34 @@
+services:
+  tools:
+    build: .
+    image: tools:latest
+    container_name: tools
+    restart: unless-stopped
+    environment:
+      # Address of each linked app; leave blank to hide its tile.
+      YT_CHAPTERS_URL: ${YT_CHAPTERS_URL:-}
+    # Not published on the host by default; reach it through the tunnel.
+    # For LAN-only access instead, uncomment:
+    # ports:
+    #   - "8096:8080"
+    labels:
+      dockflare.enable: ${TUNNEL_ENABLE:-false}
+      dockflare.hostname: ${PUBLIC_HOSTNAME:-}
+      dockflare.service: http://tools:8080
+    networks:
+      - tools
+      - tunnel
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+
+networks:
+  tools:
+    name: tools
+  tunnel:
+    # Shared network that DockFlare/cloudflared sits on. Must already exist.
+    name: ${TUNNEL_NETWORK:-cloudflare-net}
+    external: true

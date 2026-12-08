@@ -1,0 +1,8 @@
+[
+  {
+    "name": "YT Chapters",
+    "description": "YouTube audio split into one MP3 per chapter",
+    "icon": "yt-chapters",
+    "url": "${YT_CHAPTERS_URL}"
+  }
+]
