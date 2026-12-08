@@ -39,6 +39,43 @@ h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 8px;font-weight:80
 </div></header>
 
 <style>
+.bar{background:var(--panel);border-block:1px solid var(--line);padding:12px max(4vw,16px)}
+.bar .wrap{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center}
+.grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+@media(min-width:701px){.grp{flex:none}}
+@media(max-width:700px){.bar .wrap{gap:8px}}
+.grp .gl{font-size:14px;color:var(--mute)}
+.bar button,.bar .filebtn{min-height:40px;font:600 14px Archivo,sans-serif;padding:0 12px;border-radius:8px;border:1px solid var(--ink);background:var(--bg);color:var(--ink);display:inline-flex;align-items:center;cursor:pointer;white-space:nowrap}
+.bar .primary{background:var(--acc);border-color:var(--acc);color:#111;flex:none}
+.bar .dl{display:none}.can-dl .bar .dl{display:inline-flex}
+.bar .tin{margin:0;width:220px;min-height:40px}
+@media(max-width:700px){.bar .tin{width:auto;flex:1 1 150px}}
+#samples button[data-armed="1"]{background:#c62828;border-color:#c62828;color:#fff}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.msgs{display:grid;gap:4px;margin-top:6px}
+.msgs:has(.snote:empty):has(#ximp:empty){display:none}
+.msgs .err,.msgs .help{margin:0}
+</style>
+<nav class="bar" aria-label="Puzzle actions"><div class="wrap">
+  <div class="grp">
+    <button type="button" id="newp">New puzzle</button>
+    <label for="pname" class="vh">Crossword name</label><input class="tin" id="pname" type="text" maxlength="80" placeholder="Name this crossword" autocomplete="off">
+    <button type="button" class="primary" id="save">Save</button><button type="button" id="saveas">Save as new</button>
+  </div>
+  <div class="grp">
+    <label class="filebtn"><input type="file" id="import" accept=".json,application/json">Open save file</label><button type="button" class="dl" id="export">Download save file</button>
+  </div>
+  <div class="grp">
+    <label class="filebtn" title="Excel (.xlsx), LibreOffice (.ods) or CSV: answers in column A, clues in column B"><input type="file" id="xlsin" accept=".xlsx,.xlsm,.ods,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.oasis.opendocument.spreadsheet">Import spreadsheet</label><button type="button" class="dl" id="xltpl" title="Download a starter workbook with Answer and Clue columns">Template</button>
+  </div>
+  <div class="grp" id="samples">
+    <span class="gl">Load a sample:</span><button type="button" data-sample="teatime">Teatime cryptic 15 × 15</button><button type="button" data-sample="answers">18 sample answers</button>
+  </div>
+</div>
+<div class="wrap msgs"><p class="snote" id="snote" role="status"></p><div id="ximp" role="status"></div></div>
+</nav>
+
+<style>
 .tool{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:28px;align-items:start}
 @media(max-width:900px){.tool{grid-template-columns:minmax(0,1fr)}}
 .ctl{background:var(--panel);border-radius:14px;padding:20px;display:grid;gap:18px}
@@ -74,10 +111,6 @@ fieldset{border:0;padding:0;margin:0}
 select{width:100%;font:16px "Libre Franklin",sans-serif;min-height:44px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);margin-top:8px}
 .go{display:flex;gap:10px;flex-wrap:wrap}
 .go button{white-space:nowrap}
-.samples{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin-top:10px;font-size:14px;color:var(--mute)}
-.samples button{min-height:36px;padding:0 10px;font-size:14px;border-width:1px}
-.samples .filebtn{min-height:36px;padding:0 10px;font-size:14px;border-width:1px;color:var(--ink)}
-.samples button[data-armed="1"]{background:#c62828;border-color:#c62828;color:#fff}
 .primary{background:var(--acc);border-color:var(--acc);color:#111;flex:1}
 </style>
 <main class="band" style="padding-top:12px"><div class="wrap tool">
@@ -95,10 +128,6 @@ select{width:100%;font:16px "Libre Franklin",sans-serif;min-height:44px;padding:
         <label for="words" class="help">One answer per line with <code>=</code> and the clue, e.g. <code>ICE CREAM = Cold dessert</code>. Without clues, answers can be separated by spaces or commas, with multi-word ones in double quotes. Changes here update the boxes.</label>
         <textarea id="words" spellcheck="false"></textarea>
       </details>
-      <div class="samples"><span>Load a sample:</span><button type="button" data-sample="teatime">Teatime cryptic 15 × 15</button><button type="button" data-sample="answers">18 sample answers</button></div>
-      <div class="samples"><span>Import a spreadsheet (.xlsx, .ods, .csv):</span><label class="filebtn"><input type="file" id="xlsin" accept=".xlsx,.xlsm,.ods,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.oasis.opendocument.spreadsheet">Choose file</label><button type="button" class="dl" id="xltpl">Template</button></div>
-      <p class="help">Answers in column A, clues in column B. A header row (Answer, Clue) is fine, and multi-word answers don’t need quotes in a spreadsheet.</p>
-      <div id="ximp" role="status"></div>
     </div>
     <fieldset>
       <legend>Symmetry</legend>
@@ -135,13 +164,8 @@ select{width:100%;font:16px "Libre Franklin",sans-serif;min-height:44px;padding:
 </style>
   <section class="ctl saves" aria-labelledby="sv-h">
     <div><h2 id="sv-h">My crosswords</h2><p class="where" id="swhere">Saves are kept in this browser.</p></div>
-    <div><label for="pname">Name</label><input class="tin" id="pname" type="text" maxlength="80" placeholder="Untitled crossword" autocomplete="off"></div>
-    <div class="go"><button type="button" class="primary" id="save">Save</button><button type="button" id="saveas">Save as new</button></div>
-    <button type="button" id="newp">New puzzle</button>
-    <p class="snote" id="snote" role="status"></p>
     <ul class="slist" id="savelist"></ul>
     <p class="snote" id="cnote"></p>
-    <div class="bk"><button type="button" class="dl" id="export">Download save file</button><label class="filebtn"><input type="file" id="import" accept=".json,application/json">Open save file</label></div>
   </section>
   </div>
 
@@ -1298,7 +1322,7 @@ function confirmReplace(b, label) {
   setTimeout(() => { b.dataset.armed = ''; b.textContent = label; }, 4000);
   return false;
 }
-document.querySelector('.samples').addEventListener('click', e => {
+$('#samples').addEventListener('click', e => {
   const b = e.target.closest('[data-sample]');
   if (!b) return;
   const label = b.dataset.sample === 'teatime' ? 'Teatime cryptic 15 × 15' : '18 sample answers';
