@@ -51,6 +51,14 @@ h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 8px;font-weight:80
 .bar .tin{margin:0;width:220px;min-height:40px}
 @media(max-width:700px){.bar .tin{width:auto;flex:1 1 150px}}
 #samples button[data-armed="1"]{background:#c62828;border-color:#c62828;color:#fff!important;border-color:#c62828!important}
+.ai{margin:12px 0 0;padding:12px;border-radius:10px;background:var(--bg);border:1px solid var(--line);display:grid;gap:8px}
+.ai[hidden]{display:none}
+.ai h3{margin:0;font:700 16px Archivo,sans-serif}
+.ai .help{margin:0}
+.aigrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.aigrid label{display:grid;gap:4px;font-size:14px;font-weight:600}
+.aigrid label:first-child{grid-column:1/-1}
+.aigrid .tin,.aigrid select{margin:0;width:100%}
 .loaders{display:grid;gap:8px;margin:12px 0 4px;padding-bottom:12px;border-bottom:1px solid var(--line)}
 .loaders .grp{flex:initial}
 .loaders button,.loaders .filebtn{min-height:40px;font:600 14px Archivo,sans-serif;padding:0 12px;border-radius:8px;border:1px solid var(--ink);background:var(--bg);color:var(--ink);display:inline-flex;align-items:center;cursor:pointer;white-space:nowrap}
@@ -126,6 +134,18 @@ select{width:100%;font:16px "Libre Franklin",sans-serif;min-height:44px;padding:
     <details class="pan" id="pan-ans" open>
       <summary><h2 class="lab" id="ans-h">Answers and clues</h2></summary>
       <p class="help">One answer per box, clue underneath (optional). Multi-word answers just need spaces, like ICE CREAM; hyphens are kept, so SELF-RAISING becomes (4-7).</p>
+      <div class="ai" id="ai" hidden>
+        <h3>Create a puzzle with AI</h3>
+        <p class="help">Claude picks the answers and writes the clues, then the grid is built using your symmetry and size settings.</p>
+        <div class="aigrid">
+          <label>Theme <input class="tin" id="aitheme" type="text" maxlength="80" placeholder="Leave blank for a surprise" autocomplete="off"></label>
+          <label>Clues <select id="aistyle"><option value="straight">Straight</option><option value="cryptic">Cryptic</option></select></label>
+          <label>Difficulty <select id="aidiff"><option value="easy">Easy</option><option value="medium" selected>Medium</option><option value="hard">Hard</option></select></label>
+          <label>Answers <select id="aicount"><option>10</option><option>15</option><option selected>20</option><option>25</option><option>30</option></select></label>
+        </div>
+        <div class="go"><button type="button" class="primary" id="aigo">Create with AI</button><button type="button" id="aistop" hidden>Stop</button></div>
+        <p class="help" id="aimsg" role="status"></p>
+      </div>
       <div class="loaders">
         <div class="grp">
           <label class="filebtn" title="Excel (.xlsx), LibreOffice (.ods) or CSV: answers in column A, clues in column B"><input type="file" id="xlsin" accept=".xlsx,.xlsm,.ods,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.oasis.opendocument.spreadsheet">Import spreadsheet</label><button type="button" class="dl" id="xltpl" title="Download a starter workbook with Answer and Clue columns">Template</button>
@@ -987,6 +1007,89 @@ $('#xltpl').addEventListener('click', async () => {
     d.addEventListener('toggle', () => { st[d.id] = d.open; try { localStorage.setItem('cwgm-panels', JSON.stringify(st)); } catch (e) {} });
   });
 }
+
+// ---------- create a puzzle with AI (inside Claude only) ----------
+const TOPICS = ['the seaside', 'British food', 'music', 'gardening', 'space', 'trains and railways', 'the weather', 'animals', 'sport', 'history', 'science', 'theatre', 'books and authors', 'geography', 'the kitchen', 'brass bands', 'films', 'mythology', 'birds', 'cars', 'the countryside', 'pubs', 'Christmas', 'cities of the world', 'clothes', 'inventions', 'the human body', 'trees', 'tools and DIY', 'board games'];
+let aiSample = null, aiCtl = null;
+(async () => {
+  try { if (window.claude && window.claude.use) aiSample = await window.claude.use('sample'); } catch (e) {}
+  $('#ai').hidden = !aiSample;
+})();
+function aiPrompt({ theme, style, diff, count, mode, size }) {
+  const n = Math.round(count * 1.3), maxLen = size ? Math.min(size, 15) : 13;
+  const pairing = mode === 'none' ? '' : mode === 'both'
+    ? 'The grid will be symmetric in two directions, so answer lengths must come in groups of four: each length must appear a multiple of 4 times.'
+    : 'The grid will be symmetric, so answer lengths must pair up: each length must appear an even number of times.';
+  const clueRules = style === 'cryptic'
+    ? `Write proper British (Ximenean) cryptic clues: each clue has a precise definition at the start or the end plus fair wordplay (anagram with an indicator, charade, container, hidden word, reversal, homophone, deletion, or double definition), and reads as a natural surface sentence. Use a good mix of clue types. Check every clue's wordplay letter by letter so it produces exactly the answer.`
+    : 'Write straight (quick) clues: short, accurate definitions or synonyms, as in a British quick crossword.';
+  return `Create the answers and clues for a ${diff} British crossword${theme ? ` themed on "${theme}"` : ` loosely themed on ${TOPICS[Math.floor(Math.random() * TOPICS.length)]}`}.
+
+Answers:
+- Give ${n} different answers (some will be dropped if they don't fit the grid).
+- Each answer is 3 to ${maxLen} letters long, counting letters only. Mostly single words, with a few multi-word phrases or hyphenated words; plain English letters only, no digits.
+- Prefer words with common letters (E, A, R, S, T, I, N, O, L) so they interlock well; mix lengths, with plenty of 4-8 letter answers.
+- ${diff === 'easy' ? 'Use everyday vocabulary.' : diff === 'hard' ? 'Use a richer vocabulary, but nothing obscure.' : 'Use well-known vocabulary.'}
+${pairing ? '- ' + pairing + '\n' : ''}
+Clues:
+- ${clueRules}
+- Never use the answer, or any word from it, in the clue. Do not include the letter count.
+- Keep each clue under 90 characters.
+
+Reply with only JSON in this shape:
+{"title": "a short puzzle title", "entries": [{"answer": "ICE CREAM", "clue": "Cold dessert"}]}`;
+}
+const aiMsg = t => { $('#aimsg').textContent = t; };
+$('#aigo').addEventListener('click', async e => {
+  const b = e.currentTarget;
+  if (!aiSample || running || aiCtl) return;
+  if (!confirmReplace(b, 'Create with AI')) return;
+  const o = opts(), style = $('#aistyle').value, count = +$('#aicount').value;
+  const theme = $('#aitheme').value.trim().slice(0, 80);
+  aiCtl = new AbortController();
+  b.disabled = true; $('#aistop').hidden = false;
+  aiMsg(`Asking Claude for ${style} clues… this can take ${style === 'cryptic' ? 'a minute or two' : 'up to a minute'}.`);
+  try {
+    const data = await aiSample.json(aiPrompt({ theme, style, diff: $('#aidiff').value, count, mode: o.mode, size: o.size }), {
+      signal: aiCtl.signal, cache: false, modelTier: style === 'cryptic' ? 'complex' : 'default',
+      onText: ({ text }) => { const k = (text.match(/"answer"/g) || []).length; if (k) aiMsg(`Writing clues… ${k} so far.`); },
+    });
+    const list = (data && Array.isArray(data.entries) ? data.entries : [])
+      .map(x => ({ a: cleanAns(String((x && x.answer) || '')).toUpperCase(), c: String((x && x.clue) || '').replace(/\s+/g, ' ').trim() }))
+      .filter(x => { const L = lettersOf(x.a).length; return L >= 3 && L <= (o.size || 15) && /^[A-Z][A-Z '-]*$/.test(x.a); });
+    if (list.length < 4) throw { code: 'invalid_json', message: 'too few answers' };
+    setWords(entriesToText(list));
+    $('#pname').value = String((data && data.title) || theme || 'AI crossword').replace(/\s+/g, ' ').trim().slice(0, 80);
+    cur = { id: null, src: null };
+    renderSaves();
+    aiMsg('Building the grid…');
+    await run();
+    // drop answers that didn't fit, so every clue belongs to the grid
+    let dropped = 0;
+    if (model && model.unplaced.length) {
+      const gone = new Set(model.unplaced.map(w => w.letters));
+      dropped = gone.size;
+      const layout = CW.layoutOf(model);
+      setWords(entriesToText(entries.filter(x => !gone.has(lettersOf(x.a)))));
+      model = CW.restore(preview(), layout, opts().mode);
+      showResult(opts()); remember();
+    }
+    const placed = model ? model.entries.length : 0;
+    aiMsg(`Created “${$('#pname').value}”: ${placed} answers with ${style} clues${dropped ? ` (${dropped} that didn’t fit were left out)` : ''}. Check the clues, then press Save to keep it.`);
+  } catch (err) {
+    const code = err && err.code;
+    if (code === 'not_granted' || code === 'sampling_disabled' || code === 'not_declared' || code === 'capability_disabled' || code === 'capability_removed') { $('#ai').hidden = true; aiSample = null; }
+    aiMsg(code === 'cancelled' ? 'Stopped.'
+      : code === 'rate_limited' ? 'Claude is busy or you’ve reached a usage limit. Try again a bit later.'
+      : code === 'refused' ? 'Claude declined that request. Try a different theme.'
+      : code === 'invalid_json' || code === 'empty_completion' ? 'The answers came back in an unexpected form. Please try again.'
+      : code === 'session_expired' ? 'Please sign in to Claude again, then try again.'
+      : code === 'not_granted' ? 'AI creation needs permission to use Claude.'
+      : 'Something went wrong asking Claude. Please try again.');
+  }
+  aiCtl = null; b.disabled = false; $('#aistop').hidden = true;
+});
+$('#aistop').addEventListener('click', () => { if (aiCtl) aiCtl.abort(); });
 
 // ---------- samples ----------
 const TEATIME = {"text":"QUEUE = Line formed by a letter, we hear\nSCONE = Son with ice-cream holder gets cream tea item\nJAM = Preserve a hold-up\nPUDDING = Northern Irish party returns to ring for afters\nMARMITE = Spoil a tiny creature you'll love or hate\nDRIZZLE = Daughter's charm with the French makes light rain\nCRICKET = Game insect\nCRUMPET = Cold drink, darling, for a teatime treat\nBISCUIT = Something to dunk: two-way suit taking clubs\nPUB = Local found in republic\nTRIFLE = Dessert of little consequence\nKETTLE = Settle, swapping son for king, it's always being put on\nJUMPER = Pullover that clears fences\nBROLLY = Bishop's roll with an unknown keeps the rain off\nROAST = Criticise Sunday dinner\nFOG = Cloud murk\nMIST = Haze overlooked, we hear\nTART = Sharp pastry\nCOCKLES = Rooster with the Parisian shellfish\nCHEDDAR = Cheese gorge\nPIE = Circle's constant energy in a pastry dish\nBEANS = Banes cooked for a toast topping\nTRAIN = Coach for the railway\nTEAPOT = Top tea brewed in this\nPUZZLE = This, for one, needs solving","mode":"rot","size":15,"bars":false,"layout":{"S":15,"pl":[{"k":"QUEUE","r":5,"c":7,"d":1},{"k":"SCONE","r":11,"c":10,"d":0},{"k":"ROAST","r":3,"c":0,"d":0},{"k":"JAM","r":2,"c":2,"d":1},{"k":"FOG","r":10,"c":12,"d":1},{"k":"MIST","r":11,"c":7,"d":1},{"k":"TART","r":0,"c":7,"d":1},{"k":"PUDDING","r":12,"c":3,"d":0},{"k":"MARMITE","r":2,"c":5,"d":0},{"k":"DRIZZLE","r":2,"c":0,"d":1},{"k":"COCKLES","r":6,"c":14,"d":1},{"k":"CRICKET","r":0,"c":9,"d":1},{"k":"CHEDDAR","r":8,"c":5,"d":1},{"k":"CRUMPET","r":8,"c":5,"d":0},{"k":"BISCUIT","r":6,"c":3,"d":0},{"k":"PUB","r":12,"c":3,"d":1},{"k":"PIE","r":0,"c":11,"d":1},{"k":"BEANS","r":7,"c":10,"d":1},{"k":"TRAIN","r":3,"c":4,"d":1},{"k":"TRIFLE","r":14,"c":7,"d":0},{"k":"TEAPOT","r":0,"c":2,"d":0},{"k":"KETTLE","r":4,"c":9,"d":0},{"k":"PUZZLE","r":10,"c":0,"d":0},{"k":"JUMPER","r":9,"c":1,"d":1},{"k":"BROLLY","r":0,"c":13,"d":1}]},"name":"Teatime cryptic 15x15"};
