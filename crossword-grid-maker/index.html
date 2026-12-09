@@ -136,9 +136,9 @@ select{width:100%;font:16px "Libre Franklin",sans-serif;min-height:44px;padding:
       <p class="help">One answer per box, clue underneath (optional). Multi-word answers just need spaces, like ICE CREAM; hyphens are kept, so SELF-RAISING becomes (4-7).</p>
       <div class="ai" id="ai" hidden>
         <h3>Create a puzzle with AI</h3>
-        <p class="help">Claude picks the answers and writes the clues, then the grid is built using your symmetry and size settings.</p>
+        <p class="help">Give a topic and every answer will be connected to it. Claude writes the clues, then the grid is built using your symmetry and size settings.</p>
         <div class="aigrid">
-          <label>Theme <input class="tin" id="aitheme" type="text" maxlength="80" placeholder="Leave blank for a surprise" autocomplete="off"></label>
+          <label>Topic <input class="tin" id="aitheme" type="text" maxlength="80" placeholder="e.g. brass bands, the seaside (blank for a surprise)" autocomplete="off" list="aitopics"></label><datalist id="aitopics"></datalist>
           <label>Clues <select id="aistyle"><option value="straight">Straight</option><option value="cryptic">Cryptic</option></select></label>
           <label>Difficulty <select id="aidiff"><option value="easy">Easy</option><option value="medium" selected>Medium</option><option value="hard">Hard</option></select></label>
           <label>Answers <select id="aicount"><option>10</option><option>15</option><option selected>20</option><option>25</option><option>30</option></select></label>
@@ -1411,6 +1411,7 @@ let aiSample = null, aiCtl = null;
   try { if (window.claude && window.claude.use) aiSample = await window.claude.use('sample'); } catch (e) {}
   $('#ai').hidden = !aiSample;
 })();
+$('#aitopics').innerHTML = TOPICS.map(t => `<option value="${esc(t)}">`).join('');
 function aiPrompt({ theme, style, diff, count, mode, size }) {
   const n = Math.round(count * 1.3), maxLen = size ? Math.min(size, 15) : 13;
   const pairing = mode === 'none' ? '' : mode === 'both'
@@ -1419,9 +1420,10 @@ function aiPrompt({ theme, style, diff, count, mode, size }) {
   const clueRules = style === 'cryptic'
     ? `Write proper British (Ximenean) cryptic clues: each clue has a precise definition at the start or the end plus fair wordplay (anagram with an indicator, charade, container, hidden word, reversal, homophone, deletion, or double definition), and reads as a natural surface sentence. Use a good mix of clue types. Check every clue's wordplay letter by letter so it produces exactly the answer.`
     : 'Write straight (quick) clues: short, accurate definitions or synonyms, as in a British quick crossword.';
-  return `Create the answers and clues for a ${diff} British crossword${theme ? ` themed on "${theme}"` : ` loosely themed on ${TOPICS[Math.floor(Math.random() * TOPICS.length)]}`}.
+  return `Create the answers and clues for a ${diff} British crossword on the topic "${theme}".
 
 Answers:
+- Every answer must be clearly connected to the topic "${theme}": things, people, places, terms, phrases or names associated with it. If the topic is narrow, use closely related words rather than unrelated ones.
 - Give ${n} different answers (some will be dropped if they don't fit the grid).
 - Each answer is 3 to ${maxLen} letters long, counting letters only. Mostly single words, with a few multi-word phrases or hyphenated words; plain English letters only, no digits.
 - Prefer words with common letters (E, A, R, S, T, I, N, O, L) so they interlock well; mix lengths, with plenty of 4-8 letter answers.
@@ -1441,7 +1443,8 @@ $('#aigo').addEventListener('click', async e => {
   if (!aiSample || running || aiCtl) return;
   if (!confirmReplace(b, 'Create with AI')) return;
   const o = opts(), style = $('#aistyle').value, count = +$('#aicount').value;
-  const theme = $('#aitheme').value.trim().slice(0, 80);
+  const typed = $('#aitheme').value.replace(/\s+/g, ' ').trim().slice(0, 80);
+  const theme = typed || TOPICS[Math.floor(Math.random() * TOPICS.length)];
   aiCtl = new AbortController();
   b.disabled = true; $('#aistop').hidden = false;
   aiMsg(`Asking Claude for ${style} clues… this can take ${style === 'cryptic' ? 'a minute or two' : 'up to a minute'}.`);
@@ -1471,13 +1474,13 @@ $('#aigo').addEventListener('click', async e => {
       showResult(opts()); remember();
     }
     const placed = model ? model.entries.length : 0;
-    aiMsg(`Created “${$('#pname').value}”: ${placed} answers with ${style} clues${dropped ? ` (${dropped} that didn’t fit were left out)` : ''}. Check the clues, then press Save to keep it.`);
+    aiMsg(`Created “${$('#pname').value}” on the topic “${theme}”: ${placed} answers with ${style} clues${dropped ? ` (${dropped} that didn’t fit were left out)` : ''}. Check the clues, then press Save to keep it.`);
   } catch (err) {
     const code = err && err.code;
     if (code === 'not_granted' || code === 'sampling_disabled' || code === 'not_declared' || code === 'capability_disabled' || code === 'capability_removed') { $('#ai').hidden = true; aiSample = null; }
     aiMsg(code === 'cancelled' ? 'Stopped.'
       : code === 'rate_limited' ? 'Claude is busy or you’ve reached a usage limit. Try again a bit later.'
-      : code === 'refused' ? 'Claude declined that request. Try a different theme.'
+      : code === 'refused' ? 'Claude declined that request. Try a different topic.'
       : code === 'invalid_json' || code === 'empty_completion' ? 'The answers came back in an unexpected form. Please try again.'
       : code === 'session_expired' ? 'Please sign in to Claude again, then try again.'
       : code === 'not_granted' ? 'AI creation needs permission to use Claude.'

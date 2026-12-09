@@ -15,7 +15,7 @@ Type in a list of answers and it builds a UK-style blocked crossword grid that f
   ```
 
   Clues can also be typed into the puzzle list after generating; they stay in step with the clue boxes.
-- **Create with AI** (Claude version only): choose a theme (or leave it blank), straight or cryptic clues, difficulty and number of answers; Claude writes the answers and clues, the grid is built with your symmetry and size settings, and any answers that don't fit are dropped.
+- **Create with AI** (Claude version only): choose a topic (every answer will relate to it; leave blank for a random one), straight or cryptic clues, difficulty and number of answers; Claude writes the answers and clues, the grid is built with your symmetry and size settings, and any answers that don't fit are dropped.
 - **Spreadsheet import:** choose a `.xlsx` (Excel), `.ods` (LibreOffice/OpenOffice) or `.csv` file with answers in column A and clues in column B (an Answer/Clue header row is fine; multi-word answers need no quotes). "Template" downloads a starter workbook. Import replaces the current answers or adds to them.
 - **Symmetry:** none, rotational (the UK standard), one plane (left–right or top–bottom) or two planes.
 - **Grid size:** auto (smallest that fits) or fixed from 9 × 9 to 25 × 25.
