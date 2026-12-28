@@ -7,6 +7,12 @@ services:
     environment:
       # Address of each linked app; leave blank to hide its tile.
       YT_CHAPTERS_URL: ${YT_CHAPTERS_URL:-}
+      TRAVEL_WALLET_URL: ${TRAVEL_WALLET_URL:-}
+      EV_DASHBOARD_URL: ${EV_DASHBOARD_URL:-}
+      AURA_WEB_URL: ${AURA_WEB_URL:-}
+      EMAIL_ASSISTANT_URL: ${EMAIL_ASSISTANT_URL:-}
+      WEBSITE_MANAGER_URL: ${WEBSITE_MANAGER_URL:-}
+      FRAME_SYNC_URL: ${FRAME_SYNC_URL:-}
     # Not published on the host by default; reach it through the tunnel.
     # For LAN-only access instead, uncomment:
     # ports:
