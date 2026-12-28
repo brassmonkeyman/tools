@@ -4,5 +4,41 @@
     "description": "YouTube audio split into one MP3 per chapter",
     "icon": "yt-chapters",
     "url": "${YT_CHAPTERS_URL}"
+  },
+  {
+    "name": "Travel Wallet",
+    "description": "Trips, tickets and travel documents",
+    "icon": "travel-wallet",
+    "url": "${TRAVEL_WALLET_URL}"
+  },
+  {
+    "name": "EV Charging",
+    "description": "Charging sessions found in Octopus Energy data",
+    "icon": "ev-charging",
+    "url": "${EV_DASHBOARD_URL}"
+  },
+  {
+    "name": "Aura Web",
+    "description": "Recordings, live TV and remote for the Humax box",
+    "icon": "aura-web",
+    "url": "${AURA_WEB_URL}"
+  },
+  {
+    "name": "Email Assistant",
+    "description": "Sorts the inbox into folders using AI",
+    "icon": "email-assistant",
+    "url": "${EMAIL_ASSISTANT_URL}"
+  },
+  {
+    "name": "Website Manager",
+    "description": "Health checks for the hosted websites",
+    "icon": "website-manager",
+    "url": "${WEBSITE_MANAGER_URL}"
+  },
+  {
+    "name": "Picture Frame",
+    "description": "Keeps the Frameo frame in step with a NAS folder",
+    "icon": "picture-frame",
+    "url": "${FRAME_SYNC_URL}"
   }
 ]
